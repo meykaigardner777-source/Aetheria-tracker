@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="alabaster">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F7F5" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Aetherea" />
+  <title>Aetherea — Productivity & Dot Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24">
+            <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <circle cx="16" cy="16" r="4.5" fill="var(--accent)"/>
+            <circle cx="23.5" cy="8.5" r="2.2" fill="currentColor"/>
+          </svg>
+        </span>
+        <div>
+          <div class="brand-name">Aetherea</div>
+          <div class="brand-sub">Habit &amp; Dot Tracker</div>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-btn active" data-view="today">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M9 16l2 2 4-4"/></svg>
+          <span>Today</span>
+        </button>
+        <button class="nav-btn" data-view="dots">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="1.5" fill="currentColor"/><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="18" cy="6" r="1.5" fill="currentColor"/><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/><circle cx="6" cy="18" r="1.5" fill="currentColor"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/><circle cx="18" cy="18" r="1.5" fill="currentColor"/></svg>
+          <span>Dot Trackers</span>
+        </button>
+        <button class="nav-btn" data-view="review">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
+          <span>Insights</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Themes &amp; Setup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary btn-full" id="btn-new-goal-side">+ New Goal</button>
+        <button class="btn btn-secondary btn-full" id="btn-eod-side">End-of-Day Check-In</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="page-title">Today</h1>
+          <div class="date-nav" id="date-nav-controls">
+            <button class="icon-btn" id="btn-prev-day" title="Previous day" aria-label="Previous day">&lsaquo;</button>
+            <button class="date-pill" id="btn-today" title="Jump to Today">
+              <span id="date-label">Today</span>
+            </button>
+            <button class="icon-btn" id="btn-next-day" title="Next day" aria-label="Next day">&rsaquo;</button>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-eod-open">
+            Check-In <span class="badge" id="eod-badge">0</span>
+          </button>
+          <button class="btn btn-primary btn-sm desktop-only" id="btn-new-goal">+ Add Goal</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- VIEW: TODAY -->
+        <section class="view active" id="view-today">
+          <div class="eod-banner hidden" id="eod-banner">
+            <div>
+              <strong>Evening Check-In</strong>
+              <span id="eod-banner-text">You have goals waiting to be logged for today.</span>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-banner-eod">Quick Log</button>
+          </div>
+
+          <div class="kpi-grid" id="kpi-grid"></div>
+
+          <div class="dashboard-columns">
+            <div class="col-primary">
+              <div class="section-head">
+                <h2>Daily Log</h2>
+                <div class="filter-pills" id="category-pills"></div>
+              </div>
+              <div class="goal-list" id="today-list"></div>
+              <div class="empty-state hidden" id="today-empty">
+                <p>No goals match this view yet.</p>
+                <button class="btn btn-primary" id="btn-empty-add">Create Your First Goal</button>
+              </div>
+            </div>
+
+            <aside class="col-secondary">
+              <div class="card">
+                <div class="card-head">
+                  <h3>This Month’s Rhythm</h3>
+                  <button class="link-btn" data-jump="dots">Full Grid &rarr;</button>
+                </div>
+                <div id="side-month-preview"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h3>Daily Note</h3>
+                  <span class="muted-xs" id="daily-note-status">Saved locally</span>
+                </div>
+                <textarea id="daily-note-input" rows="4" placeholder="Quick wins, blockers, or tomorrow’s priority..."></textarea>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- VIEW: DOT TRACKERS -->
+        <section class="view" id="view-dots">
+          <div class="card">
+            <div class="card-head wrap-head">
+              <div>
+                <h2>Yearly Dot Matrix</h2>
+                <p class="muted-sm" id="yearly-summary">365-day consistency overview</p>
+              </div>
+              <div class="inline-controls">
+                <select id="yearly-goal-select" aria-label="Filter yearly grid by goal"></select>
+                <div class="date-nav">
+                  <button class="icon-btn" id="btn-prev-year" aria-label="Previous year">&lsaquo;</button>
+                  <span class="date-pill static" id="yearly-year-label">2026</span>
+                  <button class="icon-btn" id="btn-next-year" aria-label="Next year">&rsaquo;</button>
+                </div>
+              </div>
+            </div>
+            <div class="yearly-scroll">
+              <div id="yearly-grid" class="yearly-grid"></div>
+            </div>
+            <div class="legend-row">
+              <span class="muted-xs">Less</span>
+              <span class="y-dot lvl-0"></span>
+              <span class="y-dot lvl-1"></span>
+              <span class="y-dot lvl-2"></span>
+              <span class="y-dot lvl-3"></span>
+              <span class="muted-xs">100%</span>
+              <span class="muted-xs legend-tip">Tap any dot to view or edit that day</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head wrap-head">
+              <div>
+                <h2>Monthly Dot Matrix</h2>
+                <p class="muted-sm">Tap any dot to toggle or update your log</p>
+              </div>
+              <div class="date-nav">
+                <button class="icon-btn" id="btn-prev-month" aria-label="Previous month">&lsaquo;</button>
+                <span class="date-pill static" id="monthly-label">Month Year</span>
+                <button class="icon-btn" id="btn-next-month" aria-label="Next month">&rsaquo;</button>
+              </div>
+            </div>
+            <div class="matrix-scroll" id="monthly-matrix"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: INSIGHTS / REVIEW -->
+        <section class="view" id="view-review">
+          <div class="review-grid">
+            <div class="card">
+              <div class="card-head">
+                <h2>7-Day Momentum</h2>
+                <button class="btn btn-secondary btn-sm" id="btn-review-eod">Open End-of-Day Review</button>
+              </div>
+              <div id="weekly-chart" class="weekly-chart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Goal Streaks &amp; Completion</h2>
+              </div>
+              <div id="streaks-list" class="streaks-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Recent Reflections</h2>
+            </div>
+            <div id="notes-history" class="notes-history"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS & THEMES -->
+        <section class="view" id="view-settings">
+          <div class="settings-grid">
+            <div class="card">
+              <div class="card-head">
+                <h2>Themes</h2>
+                <span class="muted-xs">Minimalist palettes</span>
+              </div>
+              <div class="theme-grid" id="theme-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>End-of-Day Notifications</h2>
+                <span class="status-pill" id="notif-status-pill">Off</span>
+              </div>
+              <p class="muted-sm">
+                Schedule one or more evening nudges to log unfinished goals. Keep Aetherea installed as a PWA for fastest access.
+              </p>
+              <label class="toggle-row">
+                <span>Enable evening reminders</span>
+                <input type="checkbox" id="notif-enabled" />
+              </label>
+
+              <div id="reminder-slots" class="reminder-slots"></div>
+
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-sm" id="btn-add-slot">+ Add Reminder Time</button>
+                <button class="btn btn-secondary btn-sm" id="btn-request-notif">Allow Browser Alerts</button>
+                <button class="btn btn-secondary btn-sm" id="btn-test-notif">Send Test</button>
+              </div>
+
+              <div class="divider"></div>
+              <p class="muted-xs">
+                <strong>Mobile OS Tip:</strong> iOS &amp; Android may pause closed background web apps. Export a daily repeating calendar reminder so your phone always pings you on time:
+              </p>
+              <button class="btn btn-secondary btn-sm" id="btn-download-ics">Download Daily Calendar Reminder (.ics)</button>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Install &amp; Local Storage Backup</h2>
+              </div>
+              <div class="btn-stack">
+                <button class="btn btn-primary hidden" id="btn-install-pwa">Install Aetherea App</button>
+                <button class="btn btn-secondary" id="btn-export-json">Export Data Backup (JSON)</button>
+                <label class="btn btn-secondary file-btn">
+                  Import Backup (JSON)
+                  <input type="file" id="input-import-json" accept="application/json" hidden />
+                </label>
+                <button class="btn btn-secondary" id="btn-clear-demo">Clear Sample Data Only</button>
+                <button class="btn btn-danger" id="btn-reset-all">Reset All Data</button>
+              </div>
+              <p class="muted-xs mt-12">
+                All habits, dot matrices, themes, and notes are stored 100% locally in your device’s browser storage.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Taskbar -->
+    <nav class="bottom-nav" aria-label="Mobile Navigation">
+      <button class="nav-btn active" data-view="today">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M9 16l2 2 4-4"/></svg>
+        <span>Today</span>
+      </button>
+      <button class="nav-btn" data-view="dots">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="1.5" fill="currentColor"/><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="18" cy="6" r="1.5" fill="currentColor"/><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/><circle cx="6" cy="18" r="1.5" fill="currentColor"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/><circle cx="18" cy="18" r="1.5" fill="currentColor"/></svg>
+        <span>Dots</span>
+      </button>
+      <button class="nav-add-btn" id="mobile-add-btn" aria-label="Create new goal">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="nav-btn" data-view="review">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
+        <span>Insights</span>
+      </button>
+      <button class="nav-btn" data-view="settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Setup</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Custom Goal Builder -->
+  <div class="modal-backdrop hidden" id="modal-goal" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="goal-modal-title">New Goal</h2>
+        <button class="icon-btn" id="btn-close-goal-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="goal-form" class="modal-body">
+        <input type="hidden" id="goal-id" />
+
+        <label class="field">
+          <span>Goal Name</span>
+          <input type="text" id="goal-title" required maxlength="48" placeholder="e.g., Deep Work, Hydration, Read 20 Pages" />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Category</span>
+            <select id="goal-category">
+              <option value="Focus">Focus</option>
+              <option value="Health">Health</option>
+              <option value="Learning">Learning</option>
+              <option value="Mindfulness">Mindfulness</option>
+              <option value="Personal">Personal</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tracking Method</span>
+            <select id="goal-type">
+              <option value="check">Check-off (Done / Not Done)</option>
+              <option value="counter">Counter (+ / - Target)</option>
+              <option value="timer">Focus Timer (Minutes)</option>
+              <option value="rating">Daily Rating (1–5 Scale)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field-row hidden" id="goal-counter-fields">
+          <label class="field">
+            <span>Daily Target</span>
+            <input type="number" id="goal-target" min="1" max="9999" value="8" />
+          </label>
+          <label class="field">
+            <span>Unit Label</span>
+            <input type="text" id="goal-unit" maxlength="16" value="units" placeholder="mins, pages, glasses" />
+          </label>
+          <label class="field">
+            <span>Quick Step</span>
+            <input type="number" id="goal-step" min="1" max="100" value="1" />
+          </label>
+        </div>
+
+        <div class="field">
+          <span>Schedule Days</span>
+          <div class="days-picker" id="goal-days-picker"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <span>Accent Color</span>
+            <div class="swatch-picker" id="goal-color-picker"></div>
+          </div>
+          <div class="field">
+            <span>Icon</span>
+            <div class="icon-picker" id="goal-icon-picker"></div>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger hidden" id="btn-delete-goal">Delete</button>
+          <div class="spacer"></div>
+          <button type="submit" class="btn btn-primary">Save Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: End-of-Day Rapid Check-In -->
+  <div class="modal-backdrop hidden" id="modal-eod" role="dialog" aria-modal="true" aria-labelledby="eod-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="eod-modal-title">End-of-Day Check-In</h2>
+        <button class="icon-btn" id="btn-close-eod-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-sm">Tap through today’s remaining goals in seconds.</p>
+        <div id="eod-list" class="eod-list"></div>
+        <label class="field mt-12">
+          <span>Evening Note (Optional)</span>
+          <textarea id="eod-note" rows="3" placeholder="How did today go?"></textarea>
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" id="btn-eod-complete-all">Mark All Done</button>
+          <button type="button" class="btn btn-primary" id="btn-eod-finish">Finish Check-In</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Historical Day Inspector -->
+  <div class="modal-backdrop hidden" id="modal-day" role="dialog" aria-modal="true" aria-labelledby="day-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="day-modal-title">Day Log</h2>
+        <button class="icon-btn" id="btn-close-day-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="day-modal-list" class="eod-list"></div>
+        <label class="field mt-12">
+          <span>Note for this day</span>
+          <textarea id="day-modal-note" rows="2" placeholder="No note recorded"></textarea>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
