@@ -82,6 +82,9 @@
         <!-- VIEW: ACTIVITY MATRIX -->
         <section class="view" id="view-dots">
           <div class="stack-gap">
+            <!-- Streak Heat Consistency Matrix -->
+            <div class="card anim-enter" id="streak-heat-card"></div>
+
             <div class="card anim-enter" id="general-dot-card"></div>
 
             <div class="card anim-enter">
@@ -352,7 +355,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Activity Matrix Config -->
+  <!-- MODAL: Dot Matrix & Streak Heat Config -->
   <div class="modal-backdrop hidden" id="modal-general-goal" role="dialog" aria-modal="true" aria-labelledby="general-goal-modal-title">
     <div class="modal">
       <div class="modal-head">
@@ -370,7 +373,7 @@
           <div class="seg-group" id="gg-scope-seg">
             <button type="button" class="seg-btn" data-scope="all">All Goals</button>
             <button type="button" class="seg-btn" data-scope="selected">Pick Goals</button>
-            <button type="button" class="seg-btn" data-scope="manual">Manual</button>
+            <button type="button" class="seg-btn" data-scope="manual">Checkmark</button>
           </div>
         </div>
         <div class="field hidden" id="gg-goals-picker-wrap">
@@ -387,7 +390,15 @@
             <button type="button" class="seg-btn" data-days="365">365</button>
           </div>
         </div>
-        <div class="field">
+        <div class="field hidden" id="gg-ramp-wrap">
+          <span>Streak Color Ramp</span>
+          <div class="seg-group" id="gg-ramp-seg">
+            <button type="button" class="seg-btn" data-ramp="emerald">Emerald</button>
+            <button type="button" class="seg-btn" data-ramp="spectrum">Spectrum</button>
+            <button type="button" class="seg-btn" data-ramp="accent">Accent</button>
+          </div>
+        </div>
+        <div class="field" id="gg-color-wrap">
           <span>Color</span>
           <div class="swatch-picker" id="gg-color-picker"></div>
         </div>

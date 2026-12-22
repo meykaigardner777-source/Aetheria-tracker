@@ -1,3 +1,3 @@
 # Aetherea
 
-Precision productivity and consistency tracker PWA.
+Precision productivity, streak-heat consistency matrix, and telemetry PWA.

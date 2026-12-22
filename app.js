@@ -30,6 +30,7 @@
   ];
 
   const WIDGET_LIBRARY = [
+    { type: 'streak_matrix', name: 'Streak Heat', desc: 'Dots turn greener/richer the longer your checkmark streak lasts.', defaultSpan: 6, defaultConfig: { scope: 'manual', goalIds: [], days: 60, ramp: 'emerald', color: '#10B981', manualLogs: {} } },
     { type: 'daily_log', name: 'Check-Ins', desc: 'Log daily goals.', defaultSpan: 6, defaultConfig: { category: 'All', hideCompleted: false } },
     { type: 'focus_ring', name: 'Completion', desc: 'Daily score ring and totals.', defaultSpan: 6, defaultConfig: {} },
     { type: 'general_dot_goal', name: 'Consistency Matrix', desc: 'Track all goals, selected goals, or manual.', defaultSpan: 6, defaultConfig: { scope: 'all', goalIds: [], days: 60, color: '#E11D48', manualLogs: {} } },
@@ -49,7 +50,7 @@
     { id: 'rating', label: 'Scale 1–5' }
   ];
 
-  const COLORS = ['#E11D48', '#3B82F6', '#10B981', '#F59E0B', '#A1A1AA', '#FAFAFA'];
+  const COLORS = ['#10B981', '#E11D48', '#3B82F6', '#F59E0B', '#A1A1AA', '#FAFAFA'];
 
   const ICONS = {
     target: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
@@ -87,9 +88,9 @@
     return [
       { id: 'w_kpi', type: 'kpi_strip', title: 'Summary', span: 12, config: {} },
       { id: 'w_daily', type: 'daily_log', title: 'Check-Ins', span: 6, config: { category: 'All', hideCompleted: false } },
+      { id: 'w_streak_heat', type: 'streak_matrix', title: 'Streak Heat', span: 6, config: { scope: 'manual', goalIds: [], days: 60, ramp: 'emerald', color: '#10B981', manualLogs: {} } },
       { id: 'w_ring', type: 'focus_ring', title: 'Completion', span: 6, config: {} },
       { id: 'w_gg', type: 'general_dot_goal', title: 'Consistency', span: 6, config: { scope: 'all', goalIds: [], days: 60, color: '#E11D48', manualLogs: {} } },
-      { id: 'w_streaks', type: 'streaks_widget', title: 'Streaks', span: 6, config: {} },
       { id: 'w_graph', type: 'momentum_graph', title: 'Trend', span: 12, config: { days: 14, style: 'area' } },
       { id: 'w_note', type: 'daily_note', title: 'Notes', span: 12, config: {} }
     ];
@@ -97,13 +98,14 @@
 
   function createCleanState() {
     return {
-      version: 6,
+      version: 6.1,
       theme: 'carbon',
       animPreset: 'precision',
       bgPreset: 'grid',
       goals: [],
       logs: {},
       notes: {},
+      streakHeat: { title: 'Streak Consistency', scope: 'manual', goalIds: [], days: 60, ramp: 'emerald', color: '#10B981', manualLogs: {} },
       generalGoal: { title: 'Consistency', scope: 'all', goalIds: [], days: 60, color: '#E11D48', manualLogs: {} },
       widgets: defaultWidgets(),
       reminders: { enabled: false, times: ['20:30', '21:30'] }
@@ -143,13 +145,20 @@
       const parsed = JSON.parse(raw);
       const rawWidgets = Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaultWidgets();
       const cleanWidgets = rawWidgets.map(sanitizeWidget).filter(Boolean);
+      if ((!parsed.version || parsed.version < 6.1) && !cleanWidgets.some((w) => w.type === 'streak_matrix')) {
+        cleanWidgets.splice(2, 0, {
+          id: 'w_streak_heat', type: 'streak_matrix', title: 'Streak Heat', span: 6,
+          config: { scope: 'manual', goalIds: [], days: 60, ramp: 'emerald', color: '#10B981', manualLogs: {} }
+        });
+      }
       const validTheme = THEMES.some((t) => t.id === parsed.theme) ? parsed.theme : def.theme;
       const validAnim = ANIM_PRESETS.some((a) => a.id === parsed.animPreset) ? parsed.animPreset : def.animPreset;
       const validBg = BG_PRESETS.some((b) => b.id === parsed.bgPreset) ? parsed.bgPreset : def.bgPreset;
       return {
-        ...def, ...parsed, theme: validTheme, animPreset: validAnim, bgPreset: validBg,
+        ...def, ...parsed, version: 6.1, theme: validTheme, animPreset: validAnim, bgPreset: validBg,
         goals: Array.isArray(parsed.goals) ? parsed.goals : [],
         logs: parsed.logs || {}, notes: parsed.notes || {},
+        streakHeat: { ...def.streakHeat, ...(parsed.streakHeat || {}) },
         generalGoal: { ...def.generalGoal, ...(parsed.generalGoal || {}) },
         widgets: cleanWidgets.length ? cleanWidgets : defaultWidgets(),
         reminders: parsed.reminders || def.reminders
@@ -213,6 +222,49 @@
       cursor = shiftDateKey(cursor, -1);
     }
     return streak;
+  }
+
+  // Compounding Streak Heat Engine (Days 1 -> 2-3 -> 4-6 -> 7-13 -> 14+ get greener/richer!)
+  function computeStreakHeatSeries(cfg, dates) {
+    const scope = cfg.scope || 'manual';
+    const filter = (scope === 'selected' && Array.isArray(cfg.goalIds) && cfg.goalIds.length) ? cfg.goalIds : 'all';
+    const isHit = (dk) => {
+      if (scope === 'manual') return !!(cfg.manualLogs && cfg.manualLogs[dk]);
+      const s = getDaySummary(dk, filter);
+      return s.total > 0 && s.done === s.total && s.ratio >= 0.99;
+    };
+    const isPartial = (dk) => {
+      if (scope === 'manual') return false;
+      const s = getDaySummary(dk, filter);
+      return s.total > 0 && s.ratio > 0 && !(s.done === s.total && s.ratio >= 0.99);
+    };
+
+    let run = 0;
+    for (let pre = 30; pre >= 1; pre--) {
+      if (isHit(shiftDateKey(dates[0], -pre))) run++;
+      else run = 0;
+    }
+
+    let maxStreak = run;
+    const series = dates.map((dk) => {
+      if (isHit(dk)) {
+        run++;
+        if (run > maxStreak) maxStreak = run;
+        let tier = 1;
+        if (run >= 14) tier = 5;
+        else if (run >= 7) tier = 4;
+        else if (run >= 4) tier = 3;
+        else if (run >= 2) tier = 2;
+        return { dk, status: 'hit', streak: run, tier };
+      }
+      run = 0;
+      if (isPartial(dk)) return { dk, status: 'partial', streak: 0, tier: 0 };
+      return { dk, status: 'empty', streak: 0, tier: 0 };
+    });
+
+    let currentStreak = series[series.length - 1].streak;
+    if (currentStreak === 0 && series.length >= 2) currentStreak = series[series.length - 2].streak;
+    return { series, currentStreak, maxStreak };
   }
 
   function openModal(id) {
@@ -288,47 +340,32 @@
     });
   }
 
-  // Precision Recessed Liquid Dot Scroll Rail
   const liquidScroll = (() => {
-    const rail = document.getElementById('scroll-rail');
-    const dotsWrap = document.getElementById('scroll-dots');
-    const thumb = document.getElementById('scroll-thumb');
+    const rail = document.getElementById('scroll-rail'), dotsWrap = document.getElementById('scroll-dots'), thumb = document.getElementById('scroll-thumb');
     const DOT_COUNT = 28;
     let dots = [], rafPending = false;
-
-    for (let i = 0; i < DOT_COUNT; i++) {
-      const d = document.createElement('span');
-      d.className = 'rail-dot';
-      dotsWrap.appendChild(d);
-      dots.push(d);
-    }
+    for (let i = 0; i < DOT_COUNT; i++) { const d = document.createElement('span'); d.className = 'rail-dot'; dotsWrap.appendChild(d); dots.push(d); }
 
     function update() {
       rafPending = false;
-      const railH = rail.clientHeight;
-      if (railH <= 0) return;
+      const railH = rail.clientHeight; if (railH <= 0) return;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const pad = 5, thumbH = 28, travel = Math.max(1, railH - pad * 2 - thumbH);
       const progress = maxScroll > 4 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
-
       rail.style.opacity = maxScroll > 10 ? '1' : '0.35';
-      const thumbTop = pad + progress * travel;
-      const thumbCenter = thumbTop + thumbH / 2;
+      const thumbTop = pad + progress * travel, thumbCenter = thumbTop + thumbH / 2;
       thumb.style.transform = `translateY(${thumbTop - pad}px)`;
 
       const dotsH = railH - 12, radius = 40;
       for (let i = 0; i < DOT_COUNT; i++) {
-        const dotY = 6 + (i / (DOT_COUNT - 1)) * dotsH;
-        const dist = Math.abs(dotY - thumbCenter);
+        const dotY = 6 + (i / (DOT_COUNT - 1)) * dotsH, dist = Math.abs(dotY - thumbCenter);
         if (dist < radius) {
           const factor = Math.pow(1 - dist / radius, 2);
           dots[i].style.transform = `translateX(${-factor * 2.5}px) scale(${1 + factor * 1.35})`;
           dots[i].style.opacity = String(0.35 + factor * 0.65);
           dots[i].style.background = factor > 0.35 ? 'var(--text)' : 'var(--text-muted)';
         } else {
-          dots[i].style.transform = 'translateX(0) scale(1)';
-          dots[i].style.opacity = '0.35';
-          dots[i].style.background = 'var(--text-muted)';
+          dots[i].style.transform = 'translateX(0) scale(1)'; dots[i].style.opacity = '0.35'; dots[i].style.background = 'var(--text-muted)';
         }
       }
     }
@@ -338,8 +375,7 @@
     function scrubToClientY(clientY) {
       const rect = rail.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (clientY - rect.top - 12) / Math.max(1, rect.height - 24)));
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: ratio * maxScroll, behavior: 'auto' });
+      window.scrollTo({ top: ratio * Math.max(0, document.documentElement.scrollHeight - window.innerHeight), behavior: 'auto' });
     }
     rail.addEventListener('pointerdown', (e) => { e.preventDefault(); scrubbing = true; rail.setPointerCapture(e.pointerId); scrubToClientY(e.clientY); });
     rail.addEventListener('pointermove', (e) => { if (scrubbing) scrubToClientY(e.clientY); });
@@ -354,7 +390,6 @@
     const sideNav = document.getElementById('side-nav'), sidePill = document.getElementById('side-nav-pill');
     const activeSide = sideNav && sideNav.querySelector('.nav-btn.active');
     if (sidePill && activeSide) sidePill.style.transform = `translateY(${activeSide.offsetTop}px)`;
-
     const bottomNav = document.getElementById('bottom-nav'), dockPill = document.getElementById('dock-nav-pill');
     const activeDock = bottomNav && bottomNav.querySelector('.nav-btn.active');
     if (dockPill && activeDock && activeDock.offsetWidth > 0) {
@@ -369,8 +404,7 @@
     document.documentElement.setAttribute('data-theme', t.id);
     const meta = document.getElementById('meta-theme-color');
     if (meta) meta.setAttribute('content', t.meta);
-    saveState();
-    bgEngine.refreshColors();
+    saveState(); bgEngine.refreshColors();
   }
 
   function applyAnimPreset(presetId) {
@@ -383,16 +417,12 @@
   function applyBgPreset(bgId) {
     const b = BG_PRESETS.find((x) => x.id === bgId) || BG_PRESETS[0];
     state.bgPreset = b.id;
-    saveState();
-    bgEngine.setMode(b.id);
+    saveState(); bgEngine.setMode(b.id);
   }
 
-  // Architectural Subtle Backdrops (3%-7% opacity — zero screen clutter!)
   const bgEngine = (() => {
     const canvas = document.getElementById('bg-canvas'), ctx = canvas.getContext('2d');
-    let mode = state.bgPreset || 'grid', w = 0, h = 0, raf = null, t = 0;
-    let textHex = '#FAFAFA', accentHex = '#E11D48', points = [];
-
+    let mode = state.bgPreset || 'grid', w = 0, h = 0, raf = null, t = 0, textHex = '#FAFAFA', accentHex = '#E11D48', points = [];
     function readCssColor(v, fb) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || fb; }
     function hexToRgb(hex) {
       const c = hex.replace('#', '');
@@ -400,94 +430,59 @@
       if (c.length === 6) return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)];
       return [250, 250, 250];
     }
-
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth; h = window.innerHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       initPoints();
     }
-
     function initPoints() {
       points = [];
       const count = mode === 'mesh' ? 24 : mode === 'grain' ? 40 : 0;
-      for (let i = 0; i < count; i++) {
-        points.push({
-          x: Math.random() * w, y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.14,
-          r: 0.8 + Math.random() * 1.1, a: 0.04 + Math.random() * 0.08
-        });
-      }
+      for (let i = 0; i < count; i++) points.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.14, r: 0.8 + Math.random() * 1.1, a: 0.04 + Math.random() * 0.08 });
     }
-
     function refreshColors() { textHex = readCssColor('--text', '#FAFAFA'); accentHex = readCssColor('--accent', '#E11D48'); }
     function setMode(m) {
       mode = m; initPoints();
       if (mode === 'none') { ctx.clearRect(0, 0, w, h); if (raf) { cancelAnimationFrame(raf); raf = null; } }
       else if (!raf) loop();
     }
-
     function loop() {
-      t += 0.005;
-      ctx.clearRect(0, 0, w, h);
+      t += 0.005; ctx.clearRect(0, 0, w, h);
       const [tr, tg, tb] = hexToRgb(textHex), [ar, ag, ab] = hexToRgb(accentHex);
-
       if (mode === 'grid') {
         ctx.fillStyle = `rgba(${tr},${tg},${tb},0.06)`;
         const step = 28, ox = (t * 8) % step;
-        for (let x = ox; x < w; x += step) {
-          for (let y = 14; y < h; y += step) {
-            ctx.fillRect(x, y, 1.2, 1.2);
-          }
-        }
+        for (let x = ox; x < w; x += step) for (let y = 14; y < h; y += step) ctx.fillRect(x, y, 1.2, 1.2);
       } else if (mode === 'vignette') {
-        const cx = w * 0.5 + Math.sin(t) * (w * 0.15);
-        const cy = h * 0.25 + Math.cos(t * 0.8) * (h * 0.1);
+        const cx = w * 0.5 + Math.sin(t) * (w * 0.15), cy = h * 0.25 + Math.cos(t * 0.8) * (h * 0.1);
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.55);
-        g.addColorStop(0, `rgba(${ar},${ag},${ab},0.06)`);
-        g.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+        g.addColorStop(0, `rgba(${ar},${ag},${ab},0.06)`); g.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
         ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       } else if (mode === 'mesh') {
         for (let i = 0; i < points.length; i++) {
-          const p = points[i];
-          p.x += p.vx; p.y += p.vy;
-          if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
-          if (p.y < 0) p.y = h; if (p.y > h) p.y = 0;
+          const p = points[i]; p.x += p.vx; p.y += p.vy;
+          if (p.x < 0) p.x = w; if (p.x > w) p.x = 0; if (p.y < 0) p.y = h; if (p.y > h) p.y = 0;
           for (let j = i + 1; j < points.length; j++) {
             const q = points[j], dist = Math.hypot(p.x - q.x, p.y - q.y);
-            if (dist < 150) {
-              ctx.strokeStyle = `rgba(${tr},${tg},${tb},${(1 - dist / 150) * 0.055})`;
-              ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-            }
+            if (dist < 150) { ctx.strokeStyle = `rgba(${tr},${tg},${tb},${(1 - dist / 150) * 0.055})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
           }
         }
       } else if (mode === 'contour') {
         ctx.lineWidth = 1;
         for (let line = 0; line < 5; line++) {
-          ctx.strokeStyle = `rgba(${tr},${tg},${tb},0.045)`;
-          ctx.beginPath();
+          ctx.strokeStyle = `rgba(${tr},${tg},${tb},0.045)`; ctx.beginPath();
           const baseY = h * (0.25 + line * 0.13);
-          for (let x = 0; x <= w; x += 28) {
-            const y = baseY + Math.sin(x * 0.0035 + t + line * 0.6) * 20;
-            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
+          for (let x = 0; x <= w; x += 28) { const y = baseY + Math.sin(x * 0.0035 + t + line * 0.6) * 20; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
           ctx.stroke();
         }
       } else if (mode === 'grain') {
-        for (const p of points) {
-          p.y -= 0.12; if (p.y < 0) p.y = h;
-          ctx.fillStyle = `rgba(${tr},${tg},${tb},${p.a})`;
-          ctx.fillRect(p.x, p.y, p.r, p.r);
-        }
+        for (const p of points) { p.y -= 0.12; if (p.y < 0) p.y = h; ctx.fillStyle = `rgba(${tr},${tg},${tb},${p.a})`; ctx.fillRect(p.x, p.y, p.r, p.r); }
       }
-
       if (mode !== 'none') raf = requestAnimationFrame(loop);
     }
-
     window.addEventListener('resize', () => { resize(); updateNavIndicators(); });
-    resize(); refreshColors();
-    if (mode !== 'none') loop();
+    resize(); refreshColors(); if (mode !== 'none') loop();
     return { refreshColors, setMode };
   })();
 
@@ -522,10 +517,7 @@
     const today = toDateKey(), s = getDaySummary(today), pct = s.total ? Math.round(s.ratio * 100) : 0;
     const bestStreak = state.goals.reduce((m, g) => Math.max(m, calcStreak(g)), 0);
     let wSum = 0, wDays = 0;
-    for (let i = 0; i < 7; i++) {
-      const ds = getDaySummary(shiftDateKey(today, -i));
-      if (ds.total) { wSum += ds.ratio; wDays++; }
-    }
+    for (let i = 0; i < 7; i++) { const ds = getDaySummary(shiftDateKey(today, -i)); if (ds.total) { wSum += ds.ratio; wDays++; } }
     const wPct = wDays ? Math.round((wSum / wDays) * 100) : 0;
 
     document.querySelectorAll('[data-kpi="today-pct"]').forEach((el) => el.textContent = `${pct}%`);
@@ -547,6 +539,7 @@
       if (w.type === 'momentum_graph') slot.querySelector('.widget-body-mount').innerHTML = renderSvgMomentumChart(Number((w.config && w.config.days) || 14), (w.config && w.config.style) || 'area', false);
       else if (w.type === 'category_bars') slot.querySelector('.widget-body-mount').innerHTML = renderCategoryBarsHtml(Number((w.config && w.config.days) || 14));
       else if (w.type === 'general_dot_goal') slot.querySelector('.widget-body-mount').innerHTML = renderGeneralGoalInner(w);
+      else if (w.type === 'streak_matrix') slot.querySelector('.widget-body-mount').innerHTML = renderStreakHeatInner(w);
       else if (w.type === 'streaks_widget') slot.querySelector('.widget-body-mount').innerHTML = renderStreaksWidgetHtml();
       else if (w.type === 'monthly_rhythm') slot.querySelector('.widget-body-mount').innerHTML = renderMiniRhythmHtml(Number((w.config && w.config.days) || 14));
     });
@@ -566,13 +559,10 @@
       const subEl = card.querySelector('.goal-sub'); if (subEl) subEl.textContent = subText;
       const fillEl = card.querySelector('.progress-fill'); if (fillEl) fillEl.style.width = `${pct}%`;
 
-      if (g.type === 'check') {
-        const btn = card.querySelector('.check-btn'); if (btn) btn.classList.toggle('checked', prog.done);
-      } else if (g.type === 'counter') {
-        const valEl = card.querySelector('.step-val'); if (valEl) valEl.textContent = prog.val;
-      } else if (g.type === 'rating') {
-        card.querySelectorAll('.rate-dot').forEach((d) => d.classList.toggle('active', Number(d.dataset.val) === prog.val));
-      } else if (g.type === 'timer') {
+      if (g.type === 'check') { const btn = card.querySelector('.check-btn'); if (btn) btn.classList.toggle('checked', prog.done); }
+      else if (g.type === 'counter') { const valEl = card.querySelector('.step-val'); if (valEl) valEl.textContent = prog.val; }
+      else if (g.type === 'rating') card.querySelectorAll('.rate-dot').forEach((d) => d.classList.toggle('active', Number(d.dataset.val) === prog.val));
+      else if (g.type === 'timer') {
         const tBtn = card.querySelector('.timer-btn');
         if (tBtn) {
           const isRun = activeTimer && activeTimer.goalId === g.id && activeTimer.dateKey === today;
@@ -628,10 +618,7 @@
       const r = 46, circ = 2 * Math.PI * r, offset = circ * (1 - pct / 100);
       return `<div class="ring-widget-body" data-ring-widget="1">
         <div class="ring-svg-wrap">
-          <svg viewBox="0 0 108 108">
-            <circle class="ring-bg" cx="54" cy="54" r="${r}" />
-            <circle class="ring-fg" cx="54" cy="54" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" />
-          </svg>
+          <svg viewBox="0 0 108 108"><circle class="ring-bg" cx="54" cy="54" r="${r}" /><circle class="ring-fg" cx="54" cy="54" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" /></svg>
           <div class="ring-center"><span class="ring-pct">${pct}%</span></div>
         </div>
         <div class="ring-stats">
@@ -641,6 +628,7 @@
       </div>`;
     }
 
+    if (w.type === 'streak_matrix') return renderStreakHeatInner(w);
     if (w.type === 'streaks_widget') return renderStreaksWidgetHtml();
     if (w.type === 'momentum_graph') return renderSvgMomentumChart(Number((w.config && w.config.days) || 14), (w.config && w.config.style) || 'area', animateEntrance);
 
@@ -672,6 +660,58 @@
     return '';
   }
 
+  // Render Streak Heat Consistency Matrix (Greener / More Colorful as Streak Grows!)
+  function renderStreakHeatInner(widget = null) {
+    const cfg = widget ? (widget.config || {}) : state.streakHeat;
+    const targetId = widget ? widget.id : 'streak_main';
+    const span = Math.min(365, Math.max(7, Number(cfg.days) || 60));
+    const ramp = cfg.ramp || 'emerald';
+    const today = toDateKey(), dates = [];
+    for (let i = span - 1; i >= 0; i--) dates.push(shiftDateKey(today, -i));
+
+    const { series, currentStreak, maxStreak } = computeStreakHeatSeries(cfg, dates);
+    const heatCls = `heat-${ramp}`;
+    const todayEntry = series[series.length - 1];
+    const todayChecked = todayEntry && todayEntry.status === 'hit';
+
+    const dotsHtml = series.map((pt) => {
+      const cls = pt.status === 'hit' ? `${heatCls} tier-${pt.tier}` : pt.status === 'partial' ? 'lvl-partial' : '';
+      return `<button class="gg-dot ${cls} ${pt.dk === today ? 'today-dot' : ''}"
+        style="--gg-color:${cfg.color || '#10B981'}"
+        data-sh-dot="${pt.dk}" data-sh-wid="${targetId}"
+        title="${pt.dk}${pt.streak ? `: ${pt.streak}d streak` : ''}"></button>`;
+    }).join('');
+
+    const checkBtn = (cfg.scope || 'manual') === 'manual'
+      ? `<button class="btn btn-sm ${todayChecked ? 'btn-primary' : 'btn-secondary'}" data-sh-check-today="${targetId}">${todayChecked ? 'Checked ✓' : 'Check Today'}</button>`
+      : '';
+
+    const legend = `<div class="legend-row">
+      <span class="muted-xs">1d</span>
+      ${[1, 2, 3, 4, 5].map((t) => `<span class="gg-dot static-dot ${heatCls} tier-${t}" style="--gg-color:${cfg.color || '#10B981'}"></span>`).join('')}
+      <span class="muted-xs">14d+</span>
+    </div>`;
+
+    const head = widget
+      ? `<div class="general-goal-head">
+          <div class="gg-stats-row" style="margin-bottom:0">
+            <span class="gg-stat-pill">${currentStreak}d active</span>
+            <span class="gg-stat-pill">${maxStreak}d best</span>
+          </div>
+          <div class="btn-row">${checkBtn}<button class="btn btn-secondary btn-sm" data-open-sh-settings="${targetId}">Config</button></div>
+        </div>`
+      : `<div class="general-goal-head">
+          <input class="gg-inline-input" type="text" value="${escapeHtml(cfg.title || 'Streak Consistency')}" data-sh-title="streak_main" aria-label="Title" />
+          <div class="btn-row">${checkBtn}<button class="btn btn-secondary btn-sm" data-open-sh-settings="streak_main">Config</button></div>
+        </div>
+        <div class="gg-stats-row">
+          <span class="gg-stat-pill">${currentStreak}d active</span>
+          <span class="gg-stat-pill">${maxStreak}d best</span>
+        </div>`;
+
+    return `${head}<div class="gg-dots-grid">${dotsHtml}</div>${legend}`;
+  }
+
   function renderStreaksWidgetHtml() {
     if (!state.goals.length) return '<p class="muted-sm">No goals.</p>';
     return `<div class="streaks-list">${state.goals.map((g) => `<div class="streak-row"><span>${escapeHtml(g.title)}</span><span class="status-pill">${calcStreak(g)}d</span></div>`).join('')}</div>`;
@@ -693,7 +733,6 @@
   function renderGoalCardHtml(g, dateKey) {
     const sched = isScheduledOn(g, dateKey), prog = getGoalProgress(g, dateKey);
     const iconSvg = ICONS[g.icon] || ICONS.target, pct = Math.round(prog.ratio * 100);
-
     let subText = g.category;
     if (!sched) subText += ' • Rest';
     if (g.type === 'counter' || g.type === 'timer') subText = `${Math.round(prog.val * 10) / 10} / ${prog.target} ${g.unit}`;
@@ -705,20 +744,13 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
       </button>`;
     } else if (g.type === 'counter') {
-      ctrl = `<div class="stepper">
-        <button class="stepper-btn" data-act="dec" data-id="${g.id}" aria-label="Decrease">&minus;</button>
-        <span class="step-val" data-act="prompt-val" data-id="${g.id}">${prog.val}</span>
-        <button class="stepper-btn" data-act="inc" data-id="${g.id}" aria-label="Increase">+</button>
-      </div>`;
+      ctrl = `<div class="stepper"><button class="stepper-btn" data-act="dec" data-id="${g.id}" aria-label="Decrease">&minus;</button><span class="step-val" data-act="prompt-val" data-id="${g.id}">${prog.val}</span><button class="stepper-btn" data-act="inc" data-id="${g.id}" aria-label="Increase">+</button></div>`;
     } else if (g.type === 'rating') {
       ctrl = `<div class="rating-group">${[1, 2, 3, 4, 5].map((n) => `<button class="rate-dot ${prog.val === n ? 'active' : ''}" data-act="rate" data-val="${n}" data-id="${g.id}">${n}</button>`).join('')}</div>`;
     } else if (g.type === 'timer') {
       const isRun = activeTimer && activeTimer.goalId === g.id && activeTimer.dateKey === dateKey;
       const minsDisp = isRun ? formatLiveTime(prog.val) : `${Math.round(prog.val)}m`;
-      ctrl = `<div class="timer-wrap">
-        <button class="timer-btn ${isRun ? 'running' : ''}" data-act="timer" data-id="${g.id}">${isRun ? 'Pause ' : 'Start '}${minsDisp}</button>
-        <button class="timer-plus-btn" data-act="inc" data-id="${g.id}">+${g.step}m</button>
-      </div>`;
+      ctrl = `<div class="timer-wrap"><button class="timer-btn ${isRun ? 'running' : ''}" data-act="timer" data-id="${g.id}">${isRun ? 'Pause ' : 'Start '}${minsDisp}</button><button class="timer-plus-btn" data-act="inc" data-id="${g.id}">+${g.step}m</button></div>`;
     }
 
     return `<div class="goal-card ${prog.done ? 'done' : ''} ${sched ? '' : 'unscheduled'}" data-goal-id="${g.id}" style="--goal-color:${g.color}">
@@ -795,43 +827,26 @@
 
   function renderSvgMomentumChart(days = 14, style = 'area', animate = false) {
     const today = toDateKey(), pts = [];
-    for (let i = days - 1; i >= 0; i--) {
-      const dk = shiftDateKey(today, -i), s = getDaySummary(dk);
-      pts.push({ dk, pct: s.total ? Math.round(s.ratio * 100) : 0 });
-    }
-    const w = 520, h = 155, padL = 28, padR = 12, padT = 12, padB = 22;
-    const innerW = w - padL - padR, innerH = h - padT - padB;
+    for (let i = days - 1; i >= 0; i--) { const dk = shiftDateKey(today, -i), s = getDaySummary(dk); pts.push({ dk, pct: s.total ? Math.round(s.ratio * 100) : 0 }); }
+    const w = 520, h = 155, padL = 28, padR = 12, padT = 12, padB = 22, innerW = w - padL - padR, innerH = h - padT - padB;
     const stepX = pts.length > 1 ? innerW / (pts.length - 1) : innerW;
     const coords = pts.map((p, i) => ({ x: padL + i * stepX, y: padT + innerH - (p.pct / 100) * innerH, ...p }));
 
     if (style === 'bar') {
       const barW = Math.max(5, Math.min(18, innerW / pts.length - 4));
       return `<div class="svg-chart-wrap"><svg class="momentum-svg" viewBox="0 0 ${w} ${h}">
-        ${[0, 50, 100].map((v) => {
-          const yy = padT + innerH - (v / 100) * innerH;
-          return `<line class="chart-grid-line" x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}"/><text class="chart-axis-txt" x="2" y="${yy + 3}">${v}%</text>`;
-        }).join('')}
-        ${coords.map((c) => {
-          const bh = Math.max(3, (c.pct / 100) * innerH);
-          return `<rect x="${c.x - barW / 2}" y="${padT + innerH - bh}" width="${barW}" height="${bh}" rx="3" fill="var(--accent)" opacity="0.88"></rect>`;
-        }).join('')}
+        ${[0, 50, 100].map((v) => { const yy = padT + innerH - (v / 100) * innerH; return `<line class="chart-grid-line" x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}"/><text class="chart-axis-txt" x="2" y="${yy + 3}">${v}%</text>`; }).join('')}
+        ${coords.map((c) => { const bh = Math.max(3, (c.pct / 100) * innerH); return `<rect x="${c.x - barW / 2}" y="${padT + innerH - bh}" width="${barW}" height="${bh}" rx="3" fill="var(--accent)" opacity="0.88"></rect>`; }).join('')}
       </svg></div>`;
     }
 
     let d = `M ${coords[0].x} ${coords[0].y}`;
-    for (let i = 0; i < coords.length - 1; i++) {
-      const p0 = coords[i], p1 = coords[i + 1], cx = (p0.x + p1.x) / 2;
-      d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
-    }
-    const areaD = `${d} L ${coords[coords.length - 1].x} ${padT + innerH} L ${coords[0].x} ${padT + innerH} Z`;
-    const gradId = `grad_${Math.random().toString(36).slice(2, 8)}`;
+    for (let i = 0; i < coords.length - 1; i++) { const p0 = coords[i], p1 = coords[i + 1], cx = (p0.x + p1.x) / 2; d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`; }
+    const areaD = `${d} L ${coords[coords.length - 1].x} ${padT + innerH} L ${coords[0].x} ${padT + innerH} Z`, gradId = `grad_${Math.random().toString(36).slice(2, 8)}`;
 
     return `<div class="svg-chart-wrap"><svg class="momentum-svg" viewBox="0 0 ${w} ${h}">
       <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-      ${[0, 50, 100].map((v) => {
-        const yy = padT + innerH - (v / 100) * innerH;
-        return `<line class="chart-grid-line" x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}"/><text class="chart-axis-txt" x="2" y="${yy + 3}">${v}%</text>`;
-      }).join('')}
+      ${[0, 50, 100].map((v) => { const yy = padT + innerH - (v / 100) * innerH; return `<line class="chart-grid-line" x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}"/><text class="chart-axis-txt" x="2" y="${yy + 3}">${v}%</text>`; }).join('')}
       <path class="${animate ? 'chart-area-path' : ''}" d="${areaD}" fill="url(#${gradId})"/>
       <path class="${animate ? 'chart-line-path' : ''}" d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" style="--dash-len:1400"/>
       ${coords.map((c) => `<circle class="chart-node" cx="${c.x}" cy="${c.y}" r="2.8"></circle>`).join('')}
@@ -847,16 +862,14 @@
     return `<div class="cat-bars-list">${cats.map((cat) => {
       const catGoals = state.goals.filter((g) => g.category === cat);
       let sum = 0, cnt = 0;
-      for (let i = 0; i < days; i++) {
-        const dk = shiftDateKey(today, -i);
-        catGoals.forEach((g) => { if (isScheduledOn(g, dk)) { sum += getGoalProgress(g, dk).ratio; cnt++; } });
-      }
+      for (let i = 0; i < days; i++) { const dk = shiftDateKey(today, -i); catGoals.forEach((g) => { if (isScheduledOn(g, dk)) { sum += getGoalProgress(g, dk).ratio; cnt++; } }); }
       const pct = cnt ? Math.round((sum / cnt) * 100) : 0;
       return `<div class="cat-bar-item"><div class="cat-bar-meta"><span>${escapeHtml(cat)}</span><span class="muted-xs">${pct}%</span></div><div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div></div>`;
     }).join('')}</div>`;
   }
 
   function renderDotsView() {
+    document.getElementById('streak-heat-card').innerHTML = renderStreakHeatInner(null);
     document.getElementById('general-dot-card').innerHTML = renderGeneralGoalInner(null);
     document.getElementById('yearly-months-row').innerHTML = MONTHS_SHORT.map((m) => `<span>${m}</span>`).join('');
     const opts = [{ value: 'all', label: 'All Goals' }, ...state.goals.map((g) => ({ value: g.id, label: g.title }))];
@@ -963,7 +976,7 @@
 
   let modalCategory = 'Focus', modalType = 'check', modalColor = COLORS[0], modalIcon = 'target', modalDays = [0, 1, 2, 3, 4, 5, 6];
   let editWidgetSpan = 12, editWidgetDays = 14, editWidgetStyle = 'area', editWidgetCat = 'All', editWidgetHide = false;
-  let ggScope = 'all', ggGoalIds = [], ggDays = 60, ggModalColor = COLORS[0];
+  let ggScope = 'all', ggGoalIds = [], ggDays = 60, ggRamp = 'emerald', ggIsStreakHeat = false, ggModalColor = COLORS[0];
 
   function openGoalModal(goalId = null) {
     const goal = goalId ? state.goals.find((g) => g.id === goalId) : null;
@@ -1017,26 +1030,43 @@
       const cats = ['All', ...new Set(state.goals.map((g) => g.category))];
       extra.innerHTML = `<div class="field"><span>Category</span><div class="seg-wrap">${cats.map((c) => `<button type="button" class="seg-btn ${editWidgetCat === c ? 'active' : ''}" data-ew-cat="${c}">${c}</button>`).join('')}</div></div>
         <div class="toggle-row"><span>Hide Completed</span><button type="button" class="ui-switch" id="ew-hide-switch" role="switch" aria-checked="${editWidgetHide}"></button></div>`;
-    } else if (w.type === 'general_dot_goal') {
+    } else if (w.type === 'general_dot_goal' || w.type === 'streak_matrix') {
       extra.innerHTML = `<button type="button" class="btn btn-secondary" data-open-gg-from-widget="${w.id}">Matrix Settings</button>`;
     } else if (w.type === 'monthly_rhythm' || w.type === 'category_bars') {
       extra.innerHTML = `<div class="field"><span>Days</span><div class="seg-group">${[7, 14, 30].map((d) => `<button type="button" class="seg-btn ${editWidgetDays === d ? 'active' : ''}" data-ew-days="${d}">${d}D</button>`).join('')}</div></div>`;
     } else extra.innerHTML = '';
   }
 
-  function openGeneralGoalModal(widgetId = 'main') {
-    const widget = widgetId === 'main' ? null : state.widgets.find((w) => w.id === widgetId);
-    const cfg = getDotTrackerConfig(widget);
-    document.getElementById('gg-widget-id').value = widgetId;
-    document.getElementById('gg-title').value = widget ? widget.title : (cfg.title || 'Consistency');
-    ggScope = cfg.scope || 'all'; ggGoalIds = Array.isArray(cfg.goalIds) ? [...cfg.goalIds] : [];
-    ggDays = Number(cfg.days) || 60; ggModalColor = cfg.color || COLORS[0];
-    renderGgModalControls(); openModal('modal-general-goal');
+  function openMatrixSettingsModal(targetId = 'main', isStreakHeat = false) {
+    let cfg, title;
+    if (targetId === 'main') { cfg = state.generalGoal; title = cfg.title || 'Consistency'; }
+    else if (targetId === 'streak_main') { cfg = state.streakHeat; title = cfg.title || 'Streak Consistency'; }
+    else {
+      const w = state.widgets.find((x) => x.id === targetId);
+      cfg = (w && w.config) || {};
+      title = (w && w.title) || 'Matrix';
+      isStreakHeat = w && w.type === 'streak_matrix';
+    }
+    ggIsStreakHeat = isStreakHeat;
+    document.getElementById('general-goal-modal-title').textContent = isStreakHeat ? 'Streak Heat Settings' : 'Matrix Settings';
+    document.getElementById('gg-widget-id').value = targetId;
+    document.getElementById('gg-title').value = title;
+    ggScope = cfg.scope || (isStreakHeat ? 'manual' : 'all');
+    ggGoalIds = Array.isArray(cfg.goalIds) ? [...cfg.goalIds] : [];
+    ggDays = Number(cfg.days) || 60;
+    ggRamp = cfg.ramp || 'emerald';
+    ggModalColor = cfg.color || COLORS[0];
+    renderGgModalControls();
+    openModal('modal-general-goal');
   }
 
   function renderGgModalControls() {
     document.querySelectorAll('#gg-scope-seg [data-scope]').forEach((b) => b.classList.toggle('active', b.dataset.scope === ggScope));
     document.querySelectorAll('#gg-days-seg [data-days]').forEach((b) => b.classList.toggle('active', Number(b.dataset.days) === ggDays));
+    document.getElementById('gg-ramp-wrap').classList.toggle('hidden', !ggIsStreakHeat);
+    document.querySelectorAll('#gg-ramp-seg [data-ramp]').forEach((b) => b.classList.toggle('active', b.dataset.ramp === ggRamp));
+    document.getElementById('gg-color-wrap').classList.toggle('hidden', ggIsStreakHeat && ggRamp !== 'accent');
+
     const pickerWrap = document.getElementById('gg-goals-picker-wrap');
     pickerWrap.classList.toggle('hidden', ggScope !== 'selected');
     if (ggScope === 'selected') {
@@ -1079,11 +1109,9 @@
     return `<div class="eod-item"><div><strong>${escapeHtml(g.title)}</strong><div class="muted-xs">${g.category}</div></div>${ctrl}</div>`;
   }
 
-  // Hold-to-Drag in Edit Mode + Smooth Edge Auto-Scroll
   function initAppleSamsungWidgets() {
     const grid = document.getElementById('widgets-grid');
-    let holdTimer = null, dragSlot = null, activePointerId = null;
-    let startX = 0, startY = 0, curX = 0, curY = 0, scrollRaf = null;
+    let holdTimer = null, dragSlot = null, activePointerId = null, startX = 0, startY = 0, curX = 0, curY = 0, scrollRaf = null;
 
     function reorderAtPoint(x, y) {
       if (!dragSlot) return;
@@ -1104,18 +1132,13 @@
       let dy = 0;
       if (curY < topZone) dy = -Math.round(4 + ((topZone - curY) / topZone) * 14);
       else if (curY > bottomZone) dy = Math.round(4 + ((curY - bottomZone) / (vh - bottomZone)) * 14);
-      if (dy !== 0) {
-        const prevY = window.scrollY;
-        window.scrollBy(0, dy);
-        if (window.scrollY !== prevY) reorderAtPoint(curX, curY);
-      }
+      if (dy !== 0) { const prevY = window.scrollY; window.scrollBy(0, dy); if (window.scrollY !== prevY) reorderAtPoint(curX, curY); }
       scrollRaf = requestAnimationFrame(autoScrollTick);
     }
 
     function beginDrag(slot, pointerId) {
       if (dragSlot) return;
-      dragSlot = slot; activePointerId = pointerId;
-      dragSlot.classList.add('is-dragging');
+      dragSlot = slot; activePointerId = pointerId; dragSlot.classList.add('is-dragging');
       document.body.classList.add('is-dragging-widget'); document.documentElement.classList.add('is-dragging-widget');
       if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
       try { grid.setPointerCapture(pointerId); } catch {}
@@ -1126,8 +1149,7 @@
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = null; }
       if (!dragSlot) return;
-      dragSlot.style.visibility = '';
-      dragSlot.classList.remove('is-dragging');
+      dragSlot.style.visibility = ''; dragSlot.classList.remove('is-dragging');
       document.body.classList.remove('is-dragging-widget'); document.documentElement.classList.remove('is-dragging-widget');
       if (activePointerId !== null) try { grid.releasePointerCapture(activePointerId); } catch {}
       const newOrderIds = [...grid.children].map((el) => el.dataset.widgetId);
@@ -1143,7 +1165,7 @@
       const pid = e.pointerId;
       if (editMode) {
         if (e.pointerType === 'mouse') { e.preventDefault(); beginDrag(slot, pid); }
-        else { holdTimer = setTimeout(() => { holdTimer = null; beginDrag(slot, pid); }, 160); }
+        else holdTimer = setTimeout(() => { holdTimer = null; beginDrag(slot, pid); }, 160);
       } else {
         holdTimer = setTimeout(() => { holdTimer = null; setEditMode(true); beginDrag(slot, pid); }, 420);
       }
@@ -1233,8 +1255,7 @@
     widgetsGrid.addEventListener('click', (e) => {
       const remBtn = e.target.closest('[data-quick-remove]');
       if (remBtn) {
-        const wid = remBtn.dataset.quickRemove;
-        state.widgets = state.widgets.filter((w) => w.id !== wid);
+        state.widgets = state.widgets.filter((w) => w.id !== remBtn.dataset.quickRemove);
         saveState(); renderDashboardWidgets(false); liquidScroll.refresh();
         return;
       }
@@ -1242,6 +1263,28 @@
       const gearBtn = e.target.closest('[data-gear-widget]');
       if (gearBtn) { openEditWidgetModal(gearBtn.dataset.gearWidget); return; }
       if (editMode) return;
+
+      // Streak Heat Actions inside Widget
+      const shCheckBtn = e.target.closest('[data-sh-check-today]');
+      if (shCheckBtn) {
+        const tid = shCheckBtn.dataset.shCheckToday, w = state.widgets.find((x) => x.id === tid);
+        const cfg = w ? w.config : state.streakHeat, today = toDateKey();
+        cfg.manualLogs = cfg.manualLogs || {};
+        if (cfg.manualLogs[today]) delete cfg.manualLogs[today]; else cfg.manualLogs[today] = true;
+        saveState(); syncDashboardInPlace(); return;
+      }
+      const shSetBtn = e.target.closest('[data-open-sh-settings]');
+      if (shSetBtn) { openMatrixSettingsModal(shSetBtn.dataset.openShSettings, true); return; }
+      const shDot = e.target.closest('[data-sh-dot]');
+      if (shDot) {
+        const tid = shDot.dataset.shWid, dk = shDot.dataset.shDot, w = state.widgets.find((x) => x.id === tid), cfg = w ? w.config : state.streakHeat;
+        if ((cfg.scope || 'manual') === 'manual') {
+          cfg.manualLogs = cfg.manualLogs || {};
+          if (cfg.manualLogs[dk]) delete cfg.manualLogs[dk]; else cfg.manualLogs[dk] = true;
+          saveState(); syncDashboardInPlace();
+        } else openDayInspector(dk);
+        return;
+      }
 
       const starter = e.target.closest('[data-starter]');
       if (starter) {
@@ -1251,26 +1294,20 @@
           read: { title: 'Reading', category: 'Learning', type: 'check', target: 1, unit: 'done', step: 1, color: '#10B981', icon: 'book' }
         };
         const t = templates[starter.dataset.starter];
-        if (t) {
-          state.goals.push({ id: `g_${Date.now()}`, ...t, schedule: [0, 1, 2, 3, 4, 5, 6] });
-          saveState(); renderDashboardWidgets(false); syncDashboardInPlace(); liquidScroll.refresh();
-        }
+        if (t) { state.goals.push({ id: `g_${Date.now()}`, ...t, schedule: [0, 1, 2, 3, 4, 5, 6] }); saveState(); renderDashboardWidgets(false); syncDashboardInPlace(); liquidScroll.refresh(); }
         return;
       }
 
       const catBtn = e.target.closest('[data-widget-cat]');
       if (catBtn) {
         const w = state.widgets.find((x) => x.id === catBtn.dataset.widgetCat);
-        if (w) {
-          w.config = w.config || {}; w.config.category = catBtn.dataset.cat; saveState();
-          const slot = catBtn.closest('.widget-slot'); if (slot) slot.querySelector('.widget-body-mount').innerHTML = renderWidgetBody(w, false);
-        }
+        if (w) { w.config = w.config || {}; w.config.category = catBtn.dataset.cat; saveState(); const slot = catBtn.closest('.widget-slot'); if (slot) slot.querySelector('.widget-body-mount').innerHTML = renderWidgetBody(w, false); }
         return;
       }
 
       if (e.target.closest('[data-open-goal]')) { openGoalModal(); return; }
       const ggBtn = e.target.closest('[data-open-gg-settings]');
-      if (ggBtn) { openGeneralGoalModal(ggBtn.dataset.openGgSettings); return; }
+      if (ggBtn) { openMatrixSettingsModal(ggBtn.dataset.openGgSettings, false); return; }
 
       const ggTodayBtn = e.target.closest('[data-gg-log-today]');
       if (ggTodayBtn) {
@@ -1323,7 +1360,25 @@
 
     const dotsView = document.getElementById('view-dots');
     dotsView.addEventListener('click', (e) => {
-      if (e.target.closest('[data-open-gg-settings]')) { openGeneralGoalModal('main'); return; }
+      const shCheck = e.target.closest('[data-sh-check-today]');
+      if (shCheck) {
+        const today = toDateKey(); state.streakHeat.manualLogs = state.streakHeat.manualLogs || {};
+        if (state.streakHeat.manualLogs[today]) delete state.streakHeat.manualLogs[today]; else state.streakHeat.manualLogs[today] = true;
+        saveState(); document.getElementById('streak-heat-card').innerHTML = renderStreakHeatInner(null); return;
+      }
+      if (e.target.closest('[data-open-sh-settings]')) { openMatrixSettingsModal('streak_main', true); return; }
+      const shDot = e.target.closest('[data-sh-dot]');
+      if (shDot) {
+        const dk = shDot.dataset.shDot;
+        if ((state.streakHeat.scope || 'manual') === 'manual') {
+          state.streakHeat.manualLogs = state.streakHeat.manualLogs || {};
+          if (state.streakHeat.manualLogs[dk]) delete state.streakHeat.manualLogs[dk]; else state.streakHeat.manualLogs[dk] = true;
+          saveState(); document.getElementById('streak-heat-card').innerHTML = renderStreakHeatInner(null);
+        } else openDayInspector(dk);
+        return;
+      }
+
+      if (e.target.closest('[data-open-gg-settings]')) { openMatrixSettingsModal('main', false); return; }
       const todayBtn = e.target.closest('[data-gg-log-today]');
       if (todayBtn) {
         const today = toDateKey(); state.generalGoal.manualLogs = state.generalGoal.manualLogs || {};
@@ -1340,7 +1395,10 @@
         } else openDayInspector(dk);
       }
     });
-    dotsView.addEventListener('input', (e) => { if (e.target.dataset.ggTitle !== undefined) { state.generalGoal.title = e.target.value; saveState(); } });
+    dotsView.addEventListener('input', (e) => {
+      if (e.target.dataset.ggTitle !== undefined) { state.generalGoal.title = e.target.value; saveState(); }
+      if (e.target.dataset.shTitle !== undefined) { state.streakHeat.title = e.target.value; saveState(); }
+    });
 
     document.getElementById('btn-prev-year').addEventListener('click', () => { yearlyYear--; renderDotsView(); });
     document.getElementById('btn-next-year').addEventListener('click', () => { yearlyYear++; renderDotsView(); });
@@ -1364,8 +1422,7 @@
       const dk = b.dataset.dotDay;
       if (g.type === 'check') {
         const next = getLogValue(dk, g.id) >= 1 ? 0 : 1; setLogValue(dk, g.id, next);
-        b.classList.toggle('done', next === 1); renderYearlyMatrix(yearlyFilterGoal);
-        document.getElementById('general-dot-card').innerHTML = renderGeneralGoalInner(null);
+        b.classList.toggle('done', next === 1); renderDotsView();
       } else openDayInspector(dk);
     });
 
@@ -1392,7 +1449,7 @@
       const s = e.target.closest('[data-ew-style]'); if (s) { editWidgetStyle = s.dataset.ewStyle; renderEditWidgetControls(state.widgets.find((x) => x.id === document.getElementById('edit-widget-id').value)); return; }
       const c = e.target.closest('[data-ew-cat]'); if (c) { editWidgetCat = c.dataset.ewCat; renderEditWidgetControls(state.widgets.find((x) => x.id === document.getElementById('edit-widget-id').value)); return; }
       if (e.target.id === 'ew-hide-switch') { editWidgetHide = !editWidgetHide; e.target.setAttribute('aria-checked', String(editWidgetHide)); return; }
-      const gg = e.target.closest('[data-open-gg-from-widget]'); if (gg) { closeModal('modal-widget-edit'); setTimeout(() => openGeneralGoalModal(gg.dataset.openGgFromWidget), 140); }
+      const gg = e.target.closest('[data-open-gg-from-widget]'); if (gg) { closeModal('modal-widget-edit'); setTimeout(() => openMatrixSettingsModal(gg.dataset.openGgFromWidget), 140); }
     });
 
     document.getElementById('btn-remove-widget').addEventListener('click', () => {
@@ -1415,6 +1472,7 @@
 
     document.getElementById('gg-scope-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-scope]'); if (b) { ggScope = b.dataset.scope; renderGgModalControls(); } });
     document.getElementById('gg-days-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-days]'); if (b) { ggDays = Number(b.dataset.days); renderGgModalControls(); } });
+    document.getElementById('gg-ramp-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-ramp]'); if (b) { ggRamp = b.dataset.ramp; renderGgModalControls(); } });
     document.getElementById('gg-goals-picker').addEventListener('click', (e) => {
       const b = e.target.closest('[data-gg-pick-goal]'); if (!b) return;
       const gid = b.dataset.ggPickGoal;
@@ -1425,13 +1483,19 @@
 
     document.getElementById('general-goal-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const wid = document.getElementById('gg-widget-id').value, newTitle = document.getElementById('gg-title').value.trim() || 'Consistency';
+      const wid = document.getElementById('gg-widget-id').value, newTitle = document.getElementById('gg-title').value.trim() || 'Matrix';
       if (wid === 'main') {
         state.generalGoal.title = newTitle; state.generalGoal.scope = ggScope;
         state.generalGoal.goalIds = [...ggGoalIds]; state.generalGoal.days = ggDays; state.generalGoal.color = ggModalColor;
+      } else if (wid === 'streak_main') {
+        state.streakHeat.title = newTitle; state.streakHeat.scope = ggScope;
+        state.streakHeat.goalIds = [...ggGoalIds]; state.streakHeat.days = ggDays; state.streakHeat.ramp = ggRamp; state.streakHeat.color = ggModalColor;
       } else {
         const w = state.widgets.find((x) => x.id === wid);
-        if (w) { w.title = newTitle; w.config = { ...(w.config || {}), scope: ggScope, goalIds: [...ggGoalIds], days: ggDays, color: ggModalColor }; }
+        if (w) {
+          w.title = newTitle;
+          w.config = { ...(w.config || {}), scope: ggScope, goalIds: [...ggGoalIds], days: ggDays, ramp: ggRamp, color: ggModalColor };
+        }
       }
       saveState(); closeModal('modal-general-goal'); mountCurrentView(false); showToast('Saved');
     });
