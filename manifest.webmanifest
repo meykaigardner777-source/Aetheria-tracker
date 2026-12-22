@@ -1,7 +1,7 @@
 {
   "name": "Aetherea Tracker",
   "short_name": "Aetherea",
-  "description": "High-craft minimalist productivity, modular dashboard, and dot-matrix tracker.",
+  "description": "Minimalist modular productivity and dot-matrix tracker.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
