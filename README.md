@@ -1,3 +1,3 @@
-# Aetherea Tracker (PWA)
+# Aetherea
 
-Minimalist modular productivity, graph, and multi-goal dot tracker.
+Precision productivity and consistency tracker PWA.

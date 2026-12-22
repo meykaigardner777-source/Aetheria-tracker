@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="crimson" data-anim="kinetic">
+<html lang="en" data-theme="carbon" data-anim="precision">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050507" id="meta-theme-color" />
+  <meta name="theme-color" content="#09090B" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Aetherea" />
@@ -16,7 +16,7 @@
 <body>
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
-  <!-- Custom Liquid Dot Side Scroll Rail -->
+  <!-- Precision Liquid Dot Scroll Rail -->
   <aside class="scroll-rail" id="scroll-rail" aria-hidden="true">
     <div class="scroll-thumb" id="scroll-thumb"></div>
     <div class="scroll-dots" id="scroll-dots"></div>
@@ -27,70 +27,66 @@
     <aside class="sidebar" aria-label="Primary Navigation">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="22" height="22">
-            <rect x="4" y="4" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="2.2"/>
-            <rect x="11" y="11" width="10" height="10" rx="3" fill="var(--accent)"/>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <rect x="9" y="9" width="6" height="6" rx="1.5" fill="var(--accent)" stroke="none"/>
           </svg>
         </span>
-        <div>
-          <div class="brand-name">Aetherea</div>
-          <div class="brand-sub">Tracker</div>
-        </div>
+        <span class="brand-name">Aetherea</span>
       </div>
 
       <nav class="side-nav" id="side-nav">
         <div class="nav-pill-bg" id="side-nav-pill" aria-hidden="true"></div>
         <button class="nav-btn active" data-view="today" data-tab-idx="0">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
-          <span>Dashboard</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
         </button>
         <button class="nav-btn" data-view="dots" data-tab-idx="1">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="4" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="4" y="16" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="16" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="16" width="4" height="4" rx="1.2" fill="currentColor"/></svg>
-          <span>Dot Matrix</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="4" y="4" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="4" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="4" width="3.5" height="3.5" rx="1"/><rect x="4" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="4" y="16.5" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="16.5" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="16.5" width="3.5" height="3.5" rx="1"/></svg>
+          <span>Activity</span>
         </button>
         <button class="nav-btn" data-view="review" data-tab-idx="2">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
-          <span>Graphs</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
+          <span>Telemetry</span>
         </button>
         <button class="nav-btn" data-view="settings" data-tab-idx="3">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Settings</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn btn-primary btn-full" id="btn-new-goal-side">+ New Goal</button>
+        <button class="btn btn-primary btn-full" id="btn-new-goal-side">New Goal</button>
       </div>
     </aside>
 
-    <!-- Main Workspace -->
     <div class="workspace">
       <main class="main-content">
-        <!-- Apple/Samsung Edit-Mode Control Strip -->
+        <!-- Edit Mode Strip -->
         <div class="edit-mode-bar hidden" id="edit-mode-bar">
-          <span class="edit-mode-label">Hold widget to move</span>
+          <span class="edit-mode-label">Editing Layout</span>
           <div class="btn-row">
-            <button class="btn btn-secondary btn-sm" id="btn-edit-add-widget">+ Add</button>
+            <button class="btn btn-secondary btn-sm" id="btn-edit-add-widget">Add Widget</button>
             <button class="btn btn-primary btn-sm" id="btn-edit-done">Done</button>
           </div>
         </div>
 
-        <!-- VIEW: MODULAR DASHBOARD -->
+        <!-- VIEW: OVERVIEW -->
         <section class="view active" id="view-today">
           <div class="widgets-grid" id="widgets-grid"></div>
           <div class="empty-state hidden" id="widgets-empty">
-            <button class="btn btn-primary" id="btn-empty-add-widget">+ Add Widget</button>
+            <button class="btn btn-primary" id="btn-empty-add-widget">Add Widget</button>
           </div>
         </section>
 
-        <!-- VIEW: DOT MATRIX -->
+        <!-- VIEW: ACTIVITY MATRIX -->
         <section class="view" id="view-dots">
           <div class="stack-gap">
             <div class="card anim-enter" id="general-dot-card"></div>
 
             <div class="card anim-enter">
               <div class="card-head wrap-head">
-                <h2>Yearly Matrix</h2>
+                <h2>Annual Matrix</h2>
                 <div class="inline-controls">
                   <div class="c-select" id="cselect-yearly-goal"></div>
                   <div class="date-nav">
@@ -116,7 +112,7 @@
 
             <div class="card anim-enter">
               <div class="card-head wrap-head">
-                <h2>Monthly Matrix</h2>
+                <h2>Monthly Breakdown</h2>
                 <div class="date-nav">
                   <button class="btn btn-secondary btn-sm" id="btn-prev-month" aria-label="Previous month">&lsaquo;</button>
                   <span class="date-pill static" id="monthly-label">Month Year</span>
@@ -128,13 +124,13 @@
           </div>
         </section>
 
-        <!-- VIEW: GRAPHS -->
+        <!-- VIEW: TELEMETRY -->
         <section class="view" id="view-review">
           <div class="stack-gap">
             <div class="review-grid">
               <div class="card anim-enter">
                 <div class="card-head wrap-head">
-                  <h2>Momentum Curve</h2>
+                  <h2>Completion Trend</h2>
                   <div class="seg-group" id="analytics-range-seg">
                     <button class="seg-btn" data-range="7">7D</button>
                     <button class="seg-btn active" data-range="14">14D</button>
@@ -146,7 +142,7 @@
 
               <div class="card anim-enter">
                 <div class="card-head">
-                  <h2>7-Day Pulse</h2>
+                  <h2>7-Day Output</h2>
                 </div>
                 <div id="weekly-chart" class="weekly-chart"></div>
               </div>
@@ -182,27 +178,27 @@
           <div class="settings-grid">
             <div class="card anim-enter">
               <div class="card-head">
-                <h2>Check-In &amp; Widgets</h2>
+                <h2>Check-In &amp; Layout</h2>
                 <span class="status-pill" id="eod-badge-pill">0 left</span>
               </div>
               <div class="btn-stack">
-                <button class="btn btn-primary btn-full" id="btn-settings-eod">End-of-Day Check-In</button>
-                <button class="btn btn-secondary btn-full" id="btn-settings-edit-widgets">Edit Dashboard Widgets</button>
-                <button class="btn btn-secondary btn-full" id="btn-settings-add-widget">+ Add Widget</button>
+                <button class="btn btn-primary btn-full" id="btn-settings-eod">Daily Check-In</button>
+                <button class="btn btn-secondary btn-full" id="btn-settings-edit-widgets">Edit Layout</button>
+                <button class="btn btn-secondary btn-full" id="btn-settings-add-widget">Add Widget</button>
               </div>
             </div>
 
             <div class="card anim-enter">
               <div class="card-head">
-                <h2>Themes</h2>
+                <h2>Palette</h2>
               </div>
               <div class="theme-grid" id="theme-grid"></div>
             </div>
 
             <div class="card anim-enter">
               <div class="card-head">
-                <h2>Backgrounds</h2>
-                <span class="status-pill" id="bg-active-pill">Aurora</span>
+                <h2>Backdrop</h2>
+                <span class="status-pill" id="bg-active-pill">Grid</span>
               </div>
               <div class="preset-list" id="bg-preset-list"></div>
             </div>
@@ -210,15 +206,14 @@
             <div class="card anim-enter">
               <div class="card-head">
                 <h2>Motion</h2>
-                <span class="status-pill" id="anim-active-pill">Kinetic</span>
+                <span class="status-pill" id="anim-active-pill">Precision</span>
               </div>
               <div class="preset-list" id="anim-preset-list"></div>
-              <button class="btn btn-secondary btn-full mt-12" id="btn-replay-anims">Replay Motion</button>
             </div>
 
             <div class="card anim-enter">
               <div class="card-head">
-                <h2>Reminders</h2>
+                <h2>Notifications</h2>
                 <span class="status-pill" id="notif-status-pill">Off</span>
               </div>
               <div class="toggle-row">
@@ -250,32 +245,32 @@
       </main>
     </div>
 
-    <!-- Floating Mobile Bottom Dock -->
+    <!-- Floating Mobile Dock -->
     <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile Navigation">
       <div class="dock-pill-bg" id="dock-nav-pill" aria-hidden="true"></div>
       <button class="nav-btn active" data-view="today" data-tab-idx="0">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Home</span>
       </button>
       <button class="nav-btn" data-view="dots" data-tab-idx="1">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="4" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="4" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="10" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="4" y="16" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="10" y="16" width="4" height="4" rx="1.2" fill="currentColor"/><rect x="16" y="16" width="4" height="4" rx="1.2" fill="currentColor"/></svg>
-        <span>Dots</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="4" y="4" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="4" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="4" width="3.5" height="3.5" rx="1"/><rect x="4" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="10.25" width="3.5" height="3.5" rx="1"/><rect x="4" y="16.5" width="3.5" height="3.5" rx="1"/><rect x="10.25" y="16.5" width="3.5" height="3.5" rx="1"/><rect x="16.5" y="16.5" width="3.5" height="3.5" rx="1"/></svg>
+        <span>Activity</span>
       </button>
       <button class="nav-add-btn" id="mobile-add-btn" aria-label="Create">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <button class="nav-btn" data-view="review" data-tab-idx="2">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
-        <span>Graphs</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M7 16v-5M12 16V7M17 16v-8"/></svg>
+        <span>Telemetry</span>
       </button>
       <button class="nav-btn" data-view="settings" data-tab-idx="3">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Settings</span>
       </button>
     </nav>
   </div>
 
-  <!-- MODAL: Custom Goal Builder -->
+  <!-- MODAL: Goal Builder -->
   <div class="modal-backdrop hidden" id="modal-goal" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
     <div class="modal">
       <div class="modal-head">
@@ -286,7 +281,7 @@
         <input type="hidden" id="goal-id" />
         <label class="field">
           <span>Name</span>
-          <input type="text" id="goal-title" required maxlength="48" placeholder="Deep Work, Hydration, Read..." />
+          <input type="text" id="goal-title" required maxlength="48" placeholder="Deep Work, Strength, Reading..." />
         </label>
         <div class="field">
           <span>Category</span>
@@ -301,9 +296,9 @@
           <label class="field"><span>Unit</span><input type="text" id="goal-unit" maxlength="16" value="units" /></label>
           <label class="field"><span>Step</span><input type="number" id="goal-step" min="1" max="100" value="1" /></label>
         </div>
-        <div class="field"><span>Days</span><div class="days-picker" id="goal-days-picker"></div></div>
-        <div class="field"><span>Color</span><div class="swatch-picker" id="goal-color-picker"></div></div>
-        <div class="field"><span>Icon</span><div class="icon-picker" id="goal-icon-picker"></div></div>
+        <div class="field"><span>Schedule</span><div class="days-picker" id="goal-days-picker"></div></div>
+        <div class="field"><span>Accent</span><div class="swatch-picker" id="goal-color-picker"></div></div>
+        <div class="field"><span>Symbol</span><div class="icon-picker" id="goal-icon-picker"></div></div>
         <div class="modal-foot">
           <button type="button" class="btn btn-danger hidden" id="btn-delete-goal">Delete</button>
           <div class="spacer"></div>
@@ -313,7 +308,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Add Widget Library -->
+  <!-- MODAL: Add Widget -->
   <div class="modal-backdrop hidden" id="modal-widget-add" role="dialog" aria-modal="true" aria-labelledby="widget-add-title">
     <div class="modal">
       <div class="modal-head">
@@ -326,11 +321,11 @@
     </div>
   </div>
 
-  <!-- MODAL: Adjust Individual Widget -->
+  <!-- MODAL: Adjust Widget -->
   <div class="modal-backdrop hidden" id="modal-widget-edit" role="dialog" aria-modal="true" aria-labelledby="widget-edit-title">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="widget-edit-title">Adjust Widget</h2>
+        <h2 id="widget-edit-title">Configure Widget</h2>
         <button class="btn btn-secondary btn-sm" data-close-modal="modal-widget-edit">Close</button>
       </div>
       <form id="widget-edit-form" class="modal-body">
@@ -357,21 +352,21 @@
     </div>
   </div>
 
-  <!-- MODAL: Dot Tracker Settings -->
+  <!-- MODAL: Activity Matrix Config -->
   <div class="modal-backdrop hidden" id="modal-general-goal" role="dialog" aria-modal="true" aria-labelledby="general-goal-modal-title">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="general-goal-modal-title">Dot Tracker Settings</h2>
+        <h2 id="general-goal-modal-title">Matrix Settings</h2>
         <button class="btn btn-secondary btn-sm" data-close-modal="modal-general-goal">Close</button>
       </div>
       <form id="general-goal-form" class="modal-body">
         <input type="hidden" id="gg-widget-id" />
         <label class="field">
           <span>Title</span>
-          <input type="text" id="gg-title" required maxlength="64" placeholder="Goal or Tracker Name" />
+          <input type="text" id="gg-title" required maxlength="64" placeholder="Tracker Name" />
         </label>
         <div class="field">
-          <span>Source</span>
+          <span>Scope</span>
           <div class="seg-group" id="gg-scope-seg">
             <button type="button" class="seg-btn" data-scope="all">All Goals</button>
             <button type="button" class="seg-btn" data-scope="selected">Pick Goals</button>
@@ -379,11 +374,11 @@
           </div>
         </div>
         <div class="field hidden" id="gg-goals-picker-wrap">
-          <span>Tracked Goals</span>
+          <span>Goals</span>
           <div class="seg-wrap" id="gg-goals-picker"></div>
         </div>
         <div class="field">
-          <span>Days</span>
+          <span>Horizon</span>
           <div class="seg-group" id="gg-days-seg">
             <button type="button" class="seg-btn" data-days="30">30</button>
             <button type="button" class="seg-btn" data-days="60">60</button>
@@ -404,21 +399,21 @@
     </div>
   </div>
 
-  <!-- MODAL: End-of-Day Rapid Check-In -->
+  <!-- MODAL: Daily Check-In -->
   <div class="modal-backdrop hidden" id="modal-eod" role="dialog" aria-modal="true" aria-labelledby="eod-modal-title">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="eod-modal-title">Check-In</h2>
+        <h2 id="eod-modal-title">Daily Check-In</h2>
         <button class="btn btn-secondary btn-sm" data-close-modal="modal-eod">Close</button>
       </div>
       <div class="modal-body">
         <div id="eod-list" class="eod-list"></div>
         <label class="field">
           <span>Note</span>
-          <textarea id="eod-note" rows="3" placeholder="Today's note..."></textarea>
+          <textarea id="eod-note" rows="3" placeholder="Session note..."></textarea>
         </label>
         <div class="modal-foot">
-          <button type="button" class="btn btn-secondary" id="btn-eod-complete-all">All Done</button>
+          <button type="button" class="btn btn-secondary" id="btn-eod-complete-all">Complete All</button>
           <div class="spacer"></div>
           <button type="button" class="btn btn-primary" id="btn-eod-finish">Save</button>
         </div>
@@ -426,7 +421,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Day Review Inspector -->
+  <!-- MODAL: Day Review -->
   <div class="modal-backdrop hidden" id="modal-day" role="dialog" aria-modal="true" aria-labelledby="day-modal-title">
     <div class="modal">
       <div class="modal-head">
@@ -446,22 +441,22 @@
     </div>
   </div>
 
-  <!-- MODAL: Mobile Quick Action Menu -->
+  <!-- MODAL: Mobile Create -->
   <div class="modal-backdrop hidden" id="modal-mobile-menu" role="dialog" aria-modal="true" aria-label="Create">
     <div class="modal">
       <div class="modal-head">
-        <h2>Create</h2>
+        <h2>Actions</h2>
         <button class="btn btn-secondary btn-sm" data-close-modal="modal-mobile-menu">Close</button>
       </div>
       <div class="modal-body">
-        <button class="btn btn-primary btn-full" id="btn-mm-goal">+ New Goal</button>
-        <button class="btn btn-secondary btn-full" id="btn-mm-widget">+ Add Widget</button>
-        <button class="btn btn-secondary btn-full" id="btn-mm-edit-mode">Edit Widgets</button>
+        <button class="btn btn-primary btn-full" id="btn-mm-goal">New Goal</button>
+        <button class="btn btn-secondary btn-full" id="btn-mm-widget">Add Widget</button>
+        <button class="btn btn-secondary btn-full" id="btn-mm-edit-mode">Edit Layout</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: Custom Value Input -->
+  <!-- MODAL: Value Entry -->
   <div class="modal-backdrop hidden" id="modal-value" role="dialog" aria-modal="true" aria-labelledby="val-modal-title">
     <div class="modal">
       <div class="modal-head">
@@ -481,7 +476,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Custom Confirm -->
+  <!-- MODAL: Confirm -->
   <div class="modal-backdrop hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <div class="modal">
       <div class="modal-head">
