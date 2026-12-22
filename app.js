@@ -132,6 +132,25 @@
   let deferredInstallPrompt = null;
   let swRegistration = null;
 
+  function sanitizeWidget(w) {
+    const validTypes = new Set(WIDGET_LIBRARY.map((x) => x.type));
+    if (!w || !validTypes.has(w.type)) return null;
+    const tmpl = WIDGET_LIBRARY.find((x) => x.type === w.type);
+    const cfg = { ...(tmpl.defaultConfig || {}), ...(w.config || {}) };
+    if (w.type === 'general_dot_goal' && cfg.useMainGeneralGoal) {
+      cfg.scope = state?.generalGoal?.scope || 'all';
+      cfg.days = cfg.days || 60;
+      delete cfg.useMainGeneralGoal;
+    }
+    return {
+      id: w.id || `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: w.type,
+      title: w.title || tmpl.name,
+      span: [4, 6, 12].includes(Number(w.span)) ? Number(w.span) : tmpl.defaultSpan,
+      config: cfg
+    };
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('aetherea_v4_state');
@@ -141,6 +160,8 @@
         return def;
       }
       const parsed = JSON.parse(raw);
+      const rawWidgets = Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaultWidgets();
+      const cleanWidgets = rawWidgets.map(sanitizeWidget).filter(Boolean);
       return {
         ...def,
         ...parsed,
@@ -151,7 +172,7 @@
         logs: parsed.logs || {},
         notes: parsed.notes || {},
         generalGoal: { ...def.generalGoal, ...(parsed.generalGoal || {}) },
-        widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaultWidgets(),
+        widgets: cleanWidgets.length ? cleanWidgets : defaultWidgets(),
         reminders: parsed.reminders || def.reminders
       };
     } catch {
@@ -190,7 +211,6 @@
     return { val, target, ratio: Math.min(1, val / target), done: val >= target };
   }
 
-  // Multi-goal Safe Day Summary
   function getDaySummary(dateKey, goalFilter = 'all') {
     let goals;
     if (Array.isArray(goalFilter)) {
@@ -224,7 +244,6 @@
     return streak;
   }
 
-  // Modals (No Chrome prompt/confirm!)
   function openModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -292,7 +311,6 @@
     setTimeout(() => layer.remove(), 580);
   }
 
-  // Custom Select Renderer (Zero Chrome <select>!)
   function renderCustomSelect(containerId, options, selectedVal, onChange) {
     const wrap = document.getElementById(containerId);
     if (!wrap) return;
@@ -572,7 +590,6 @@
     liquidScroll.refresh();
   }
 
-  // Zero-Flash In-Place Sync
   function syncDashboardInPlace() {
     const today = toDateKey();
     const s = getDaySummary(today);
@@ -665,6 +682,8 @@
 
     grid.innerHTML = state.widgets.map((w, idx) => {
       const spanClass = w.span === 6 ? 'span-6' : w.span === 4 ? 'span-4' : '';
+      let bodyHtml = '';
+      try { bodyHtml = renderWidgetBody(w, animateEntrance); } catch { bodyHtml = ''; }
       return `
         <div class="widget-slot ${spanClass}" data-widget-id="${w.id}">
           <button class="widget-minus-btn" data-quick-remove="${w.id}" aria-label="Remove ${escapeHtml(w.title)}">&minus;</button>
@@ -673,7 +692,7 @@
               <h3>${escapeHtml(w.title)}</h3>
               <button class="widget-edit-pill" data-gear-widget="${w.id}">Adjust</button>
             </div>
-            <div class="widget-body-mount">${renderWidgetBody(w, animateEntrance)}</div>
+            <div class="widget-body-mount">${bodyHtml}</div>
           </div>
         </div>
       `;
@@ -754,10 +773,7 @@
     if (!state.goals.length) return '<p class="muted-sm">No goals yet.</p>';
     return `<div class="streaks-list">${state.goals.map((g) => {
       const s = calcStreak(g);
-      return `<div class="streak-row">
-        <span><strong>${escapeHtml(g.title)}</strong></span>
-        <span class="status-pill">${s}d</span>
-      </div>`;
+      return `<div class="streak-row"><span><strong>${escapeHtml(g.title)}</strong></span><span class="status-pill">${s}d</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -774,7 +790,6 @@
     }).join('')}</div>`;
   }
 
-  // Clean Goal Cards (No repetitive streak clutter!)
   function renderGoalCardHtml(g, dateKey) {
     const sched = isScheduledOn(g, dateKey), prog = getGoalProgress(g, dateKey);
     const iconSvg = ICONS[g.icon] || ICONS.target, pct = Math.round(prog.ratio * 100);
@@ -829,22 +844,19 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
-  // Independent Multi-Goal Dot Matrix Logic (Greyed-Out when < 100%, Full Accent at 100%)
   function getDotTrackerConfig(widget) {
     if (!widget) return state.generalGoal;
-    return widget.config;
+    return widget.config || {};
   }
 
   function getDotStateForDay(cfg, dateKey) {
     const scope = cfg.scope || 'all';
-    if (scope === 'manual') {
-      return (cfg.manualLogs && cfg.manualLogs[dateKey]) ? 'full' : 'empty';
-    }
+    if (scope === 'manual') return (cfg.manualLogs && cfg.manualLogs[dateKey]) ? 'full' : 'empty';
     const filter = (scope === 'selected' && Array.isArray(cfg.goalIds) && cfg.goalIds.length) ? cfg.goalIds : 'all';
     const s = getDaySummary(dateKey, filter);
     if (s.total === 0 || s.ratio <= 0) return 'empty';
     if (s.done === s.total && s.ratio >= 0.99) return 'full';
-    return 'partial'; // Greyed out because not fully complete!
+    return 'partial';
   }
 
   function renderGeneralGoalInner(widget = null) {
@@ -868,8 +880,7 @@
       const lvlCls = st === 'full' ? 'lvl-full' : st === 'partial' ? 'lvl-partial' : '';
       return `<button class="gg-dot ${lvlCls} ${dk === today ? 'today-dot' : ''}"
         style="--gg-color:${cfg.color || 'var(--accent)'}"
-        data-gg-dot="${dk}" data-gg-wid="${widgetId}"
-        aria-label="${dk}"></button>`;
+        data-gg-dot="${dk}" data-gg-wid="${widgetId}" aria-label="${dk}"></button>`;
     }).join('');
 
     const todayBtn = cfg.scope === 'manual'
@@ -994,9 +1005,7 @@
     while (cur <= end) {
       const dk = toDateKey(cur), s = getDaySummary(dk, filterGoalId);
       let lvl = 'lvl-0';
-      if (s.total > 0 && s.ratio > 0) {
-        lvl = (s.done === s.total && s.ratio >= 0.99) ? 'lvl-full' : 'lvl-partial';
-      }
+      if (s.total > 0 && s.ratio > 0) lvl = (s.done === s.total && s.ratio >= 0.99) ? 'lvl-full' : 'lvl-partial';
       html += `<button class="y-dot ${lvl} ${dk === today ? 'is-today' : ''}" data-day="${dk}" aria-label="${dk}"></button>`;
       cur.setDate(cur.getDate() + 1);
     }
@@ -1095,7 +1104,6 @@
 
     document.getElementById('notif-enabled').setAttribute('aria-checked', String(!!state.reminders.enabled));
 
-    // Custom Hour/Minute Steppers (Zero Chrome time picker!)
     document.getElementById('reminder-slots').innerHTML = (state.reminders.times || []).map((tm, idx) => `
       <div class="slot-row">
         <div class="time-step-wrap">
@@ -1109,7 +1117,6 @@
     document.getElementById('btn-add-slot').classList.toggle('hidden', state.reminders.times.length >= 3);
   }
 
-  // Modals State & Rendering
   let modalCategory = 'Focus', modalType = 'check', modalColor = COLORS[0], modalIcon = 'target', modalDays = [0, 1, 2, 3, 4, 5, 6];
   let editWidgetSpan = 12, editWidgetDays = 14, editWidgetStyle = 'area', editWidgetCat = 'All', editWidgetHide = false;
   let ggScope = 'all', ggGoalIds = [], ggDays = 60, ggModalColor = COLORS[0];
@@ -1269,56 +1276,134 @@
     return `<div class="eod-item"><div><strong>${escapeHtml(g.title)}</strong><div class="muted-xs">${g.category}</div></div>${ctrl}</div>`;
   }
 
-  // Apple / Samsung Long-Press Wiggle & Drag
+  // Rock-Solid Hold-to-Drag in Edit Mode + Smooth Edge Auto-Scrolling (Near Top & Near Bottom Dock!)
   function initAppleSamsungWidgets() {
     const grid = document.getElementById('widgets-grid');
-    let pressTimer = null, dragSlot = null, startX = 0, startY = 0;
+    let holdTimer = null;
+    let dragSlot = null;
+    let activePointerId = null;
+    let startX = 0, startY = 0;
+    let curX = 0, curY = 0;
+    let scrollRaf = null;
 
-    grid.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, input, textarea')) return;
-      const slot = e.target.closest('.widget-slot');
-      if (!slot) return;
-      startX = e.clientX; startY = e.clientY;
-      if (editMode) { e.preventDefault(); startDragging(slot, e.pointerId); }
-      else {
-        pressTimer = setTimeout(() => { setEditMode(true); startDragging(slot, e.pointerId); }, 440);
-      }
-    });
-
-    function startDragging(slot, pointerId) {
-      dragSlot = slot;
-      dragSlot.classList.add('is-dragging');
-      try { dragSlot.setPointerCapture(pointerId); } catch {}
-    }
-
-    window.addEventListener('pointermove', (e) => {
-      if (pressTimer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) {
-        clearTimeout(pressTimer); pressTimer = null;
-      }
+    function reorderAtPoint(x, y) {
       if (!dragSlot) return;
-      dragSlot.style.pointerEvents = 'none';
-      const targetEl = document.elementFromPoint(e.clientX, e.clientY);
-      dragSlot.style.pointerEvents = '';
-      const overSlot = targetEl && targetEl.closest('.widget-slot');
+      dragSlot.style.visibility = 'hidden';
+      const el = document.elementFromPoint(x, y);
+      dragSlot.style.visibility = '';
+      const overSlot = el && el.closest('.widget-slot');
       if (overSlot && overSlot !== dragSlot && overSlot.parentElement === grid) {
         const all = [...grid.children];
         if (all.indexOf(dragSlot) < all.indexOf(overSlot)) grid.insertBefore(dragSlot, overSlot.nextSibling);
         else grid.insertBefore(dragSlot, overSlot);
       }
-    });
+    }
 
-    function endDrag() {
-      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    function autoScrollTick() {
+      if (!dragSlot) { scrollRaf = null; return; }
+      const vh = window.innerHeight;
+      const topZone = 95;
+      const bottomZone = vh - 140; // Triggers cleanly right above/near the floating bottom dock & + button!
+      let dy = 0;
+
+      if (curY < topZone) {
+        dy = -Math.round(4 + ((topZone - curY) / topZone) * 14);
+      } else if (curY > bottomZone) {
+        dy = Math.round(4 + ((curY - bottomZone) / (vh - bottomZone)) * 14);
+      }
+
+      if (dy !== 0) {
+        const prevY = window.scrollY;
+        window.scrollBy(0, dy);
+        if (window.scrollY !== prevY) {
+          reorderAtPoint(curX, curY);
+        }
+      }
+      scrollRaf = requestAnimationFrame(autoScrollTick);
+    }
+
+    function beginDrag(slot, pointerId) {
+      if (dragSlot) return;
+      dragSlot = slot;
+      activePointerId = pointerId;
+      dragSlot.classList.add('is-dragging');
+      document.body.classList.add('is-dragging-widget');
+      document.documentElement.classList.add('is-dragging-widget');
+      if (navigator.vibrate) try { navigator.vibrate(14); } catch {}
+      try { grid.setPointerCapture(pointerId); } catch {}
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScrollTick);
+    }
+
+    function finishDrag() {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = null; }
       if (!dragSlot) return;
+
+      dragSlot.style.visibility = '';
       dragSlot.classList.remove('is-dragging');
+      document.body.classList.remove('is-dragging-widget');
+      document.documentElement.classList.remove('is-dragging-widget');
+      if (activePointerId !== null) {
+        try { grid.releasePointerCapture(activePointerId); } catch {}
+      }
+
       const newOrderIds = [...grid.children].map((el) => el.dataset.widgetId);
       state.widgets.sort((a, b) => newOrderIds.indexOf(a.id) - newOrderIds.indexOf(b.id));
       saveState();
+
       dragSlot = null;
+      activePointerId = null;
       liquidScroll.refresh();
     }
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
+
+    grid.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, input, textarea')) return;
+      const slot = e.target.closest('.widget-slot');
+      if (!slot) return;
+
+      startX = curX = e.clientX;
+      startY = curY = e.clientY;
+      const pid = e.pointerId;
+
+      if (editMode) {
+        if (e.pointerType === 'mouse') {
+          e.preventDefault();
+          beginDrag(slot, pid);
+        } else {
+          // On touch in Edit Mode: quick swipe scrolls normally, 160ms hold grabs & drags widget!
+          holdTimer = setTimeout(() => {
+            holdTimer = null;
+            beginDrag(slot, pid);
+          }, 160);
+        }
+      } else {
+        // Outside Edit Mode: 420ms hold enters Edit Mode & grabs widget
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          setEditMode(true);
+          beginDrag(slot, pid);
+        }, 420);
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      curX = e.clientX;
+      curY = e.clientY;
+
+      if (holdTimer && (Math.abs(curX - startX) > 9 || Math.abs(curY - startY) > 9)) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+
+      if (dragSlot) {
+        e.preventDefault();
+        reorderAtPoint(curX, curY);
+      }
+    }, { passive: false });
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    window.addEventListener('blur', finishDrag);
   }
 
   // Notifications & Calendar
@@ -1403,7 +1488,6 @@
     document.getElementById('btn-mm-widget').addEventListener('click', () => { closeModal('modal-mobile-menu'); setTimeout(() => openAddWidgetModal(), 160); });
     document.getElementById('btn-mm-edit-mode').addEventListener('click', () => { closeModal('modal-mobile-menu'); setTimeout(() => { switchView('today'); setEditMode(true); }, 160); });
 
-    // Custom Value & Confirm Modals
     document.getElementById('val-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const v = Number(document.getElementById('val-modal-input').value);
@@ -1415,19 +1499,18 @@
       if (confirmCallback) confirmCallback();
     });
 
-    // Dashboard Actions
     const widgetsGrid = document.getElementById('widgets-grid');
     widgetsGrid.addEventListener('click', (e) => {
       const remBtn = e.target.closest('[data-quick-remove]');
       if (remBtn) {
         const wid = remBtn.dataset.quickRemove, slot = remBtn.closest('.widget-slot');
         if (slot) {
-          slot.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
-          slot.style.transform = 'scale(0.85)'; slot.style.opacity = '0';
+          slot.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+          slot.style.transform = 'scale(0.86)'; slot.style.opacity = '0';
           setTimeout(() => {
             state.widgets = state.widgets.filter((w) => w.id !== wid);
             saveState(); renderDashboardWidgets(false); liquidScroll.refresh();
-          }, 210);
+          }, 190);
         }
         return;
       }
@@ -1532,7 +1615,6 @@
       if (e.target.classList.contains('widget-note-input')) { state.notes[toDateKey()] = e.target.value; saveState(); }
     });
 
-    // Dots View Events
     const dotsView = document.getElementById('view-dots');
     dotsView.addEventListener('click', (e) => {
       if (e.target.closest('[data-open-gg-settings]')) { openGeneralGoalModal('main'); return; }
@@ -1603,7 +1685,6 @@
       renderReviewView();
     });
 
-    // Widget Library & Edit
     document.getElementById('widget-library-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-add-widget-type]');
       if (!btn) return;
@@ -1658,7 +1739,6 @@
       saveState(); closeModal('modal-widget-edit'); renderDashboardWidgets(false); showToast('Updated');
     });
 
-    // General Goal Modal Events
     document.getElementById('gg-scope-seg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-scope]');
       if (b) { ggScope = b.dataset.scope; renderGgModalControls(); }
@@ -1699,7 +1779,6 @@
       saveState(); closeModal('modal-general-goal'); mountCurrentView(false); showToast('Saved');
     });
 
-    // Goal Form Custom Controls
     document.getElementById('goal-category-seg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-gcat]');
       if (b) { modalCategory = b.dataset.gcat; renderGoalModalControls(); }
@@ -1746,7 +1825,6 @@
       });
     });
 
-    // EOD & Day Review Modals
     function handleCompactClick(e, refreshFn) {
       const btn = e.target.closest('[data-compact-act]');
       if (!btn) return;
@@ -1788,7 +1866,6 @@
 
     document.querySelectorAll('.modal-backdrop').forEach((bd) => bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(bd.id); }));
 
-    // Settings
     document.getElementById('theme-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-theme-pick]'); if (b) { applyTheme(b.dataset.themePick); renderSettingsView(); } });
     document.getElementById('bg-preset-list').addEventListener('click', (e) => { const b = e.target.closest('[data-bg-pick]'); if (b) { applyBgPreset(b.dataset.bgPick); renderSettingsView(); } });
     document.getElementById('anim-preset-list').addEventListener('click', (e) => { const b = e.target.closest('[data-anim-pick]'); if (b) { applyAnimPreset(b.dataset.animPick); renderSettingsView(); } });
