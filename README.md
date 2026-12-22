@@ -1,9 +1,11 @@
 # Aetherea Tracker (PWA)
 
-Minimalist productivity, habit, and monthly/yearly dot-matrix tracker stored locally in `localStorage`.
+Modular productivity, habit, graph, and dot-matrix tracker with Dark/Red/OLED themes and 3 choreographed animation presets.
 
-## Hosting on GitHub Pages
-1. Push all files to your GitHub repository (`main` branch).
-2. Go to **Settings -> Pages**.
-3. Under **Build and deployment**, select **Deploy from a branch** -> `main` -> `/ (root)` -> **Save**.
-4. Open `https://<your-username>.github.io/<repo-name>/` on your PC or phone and choose **Install App** (Chrome/Edge) or **Share -> Add to Home Screen** (iOS Safari).
+## Deploy on GitHub Pages
+```powershell
+git add .
+git commit -m "Update Aetherea v2"
+git push
+```
+Enable **Settings -> Pages -> Deploy from branch (`main` / root)**.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aetherea-v1.0.0';
+const CACHE_NAME = 'aetherea-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -13,18 +13,14 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(ASSETS.map((url) => cache.add(url)));
-    })
+    caches.open(CACHE_NAME).then((cache) => Promise.allSettled(ASSETS.map((url) => cache.add(url))))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -60,9 +56,7 @@ self.addEventListener('notificationclick', (event) => {
           return client.focus();
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow('./?eod=1');
-      }
+      if (clients.openWindow) return clients.openWindow('./?eod=1');
     })
   );
 });
