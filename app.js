@@ -6,14 +6,14 @@
   const FIRED_REMINDERS_KEY = 'aetherea_v1_fired';
 
   const THEMES = [
-    { id: 'crimson', name: 'Crimson Noir', bg: '#050507', surface: '#0D0D10', accent: '#FF2E4C', meta: '#050507' },
+    { id: 'crimson', name: 'Crimson Noir', bg: '#050507', surface: '#0D0D11', accent: '#FF2E4C', meta: '#050507' },
     { id: 'oled', name: 'OLED Pure Black', bg: '#000000', surface: '#08080A', accent: '#FFFFFF', meta: '#000000' },
-    { id: 'bloodstone', name: 'Bloodstone Red', bg: '#0E0709', surface: '#170C0F', accent: '#E11D48', meta: '#0E0709' },
-    { id: 'obsidian', name: 'Obsidian Cobalt', bg: '#0C0D10', surface: '#14161B', accent: '#5C7CFA', meta: '#0C0D10' },
+    { id: 'bloodstone', name: 'Bloodstone Red', bg: '#0D0608', surface: '#160B0E', accent: '#E11D48', meta: '#0D0608' },
+    { id: 'obsidian', name: 'Obsidian Cobalt', bg: '#0B0C10', surface: '#13151B', accent: '#5C7CFA', meta: '#0B0C10' },
     { id: 'violet', name: 'Midnight Violet', bg: '#07060B', surface: '#100E18', accent: '#A855F7', meta: '#07060B' },
     { id: 'emerald', name: 'Emerald Carbon', bg: '#050907', surface: '#0C1410', accent: '#10B981', meta: '#050907' },
-    { id: 'alabaster', name: 'Alabaster Light', bg: '#F6F6F4', surface: '#FFFFFF', accent: '#141416', meta: '#F6F6F4' },
-    { id: 'linen', name: 'Warm Linen', bg: '#F5EFE6', surface: '#FCF9F4', accent: '#C05621', meta: '#F5EFE6' }
+    { id: 'alabaster', name: 'Alabaster Light', bg: '#F5F5F3', surface: '#FFFFFF', accent: '#141416', meta: '#F5F5F3' },
+    { id: 'linen', name: 'Warm Linen', bg: '#F4EDE3', surface: '#FCF9F4', accent: '#C05621', meta: '#F4EDE3' }
   ];
 
   const ANIM_PRESETS = [
@@ -413,14 +413,8 @@
       return `${pills}<div class="goal-list">${visible.map((g, i) => renderGoalCardHtml(g, selectedDate, i)).join('')}</div>`;
     }
 
-    if (w.type === 'general_dot_goal') {
-      return renderGeneralGoalInner(w);
-    }
-
-    if (w.type === 'category_bars') {
-      const days = Number((w.config && w.config.days) || 14);
-      return renderCategoryBarsHtml(days);
-    }
+    if (w.type === 'general_dot_goal') return renderGeneralGoalInner(w);
+    if (w.type === 'category_bars') return renderCategoryBarsHtml(Number((w.config && w.config.days) || 14));
 
     if (w.type === 'monthly_rhythm') {
       const span = Number((w.config && w.config.days) || 14);
@@ -506,7 +500,6 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
-  // General Goal Dot Tracker (used in Dots View AND Widget)
   function getGeneralGoalObj(widget) {
     if (!widget || (widget.config && widget.config.useMainGeneralGoal)) return state.generalGoal;
     return widget.config;
@@ -526,17 +519,11 @@
     const dates = [];
     for (let i = span - 1; i >= 0; i--) dates.push(shiftDateKey(today, -i));
 
-    let hits = 0;
-    let streak = 0;
-    let countingStreak = true;
+    let hits = 0, streak = 0, countingStreak = true;
     for (let i = dates.length - 1; i >= 0; i--) {
       const hit = isGeneralDotHit(gg, dates[i]);
-      if (hit) {
-        hits++;
-        if (countingStreak) streak++;
-      } else if (dates[i] !== today) {
-        countingStreak = false;
-      }
+      if (hit) { hits++; if (countingStreak) streak++; }
+      else if (dates[i] !== today) countingStreak = false;
     }
     const rate = Math.round((hits / span) * 100);
     const shapeCls = gg.shape === 'square' ? 'shape-square' : gg.shape === 'ring' ? 'shape-ring' : '';
@@ -566,7 +553,6 @@
     `;
   }
 
-  // SVG Momentum Curve Graph
   function renderSvgMomentumChart(days = 14, style = 'area') {
     const today = toDateKey();
     const pts = [];
@@ -577,15 +563,9 @@
     }
 
     const w = 520, h = 165, padL = 28, padR = 12, padT = 14, padB = 24;
-    const innerW = w - padL - padR;
-    const innerH = h - padT - padB;
+    const innerW = w - padL - padR, innerH = h - padT - padB;
     const stepX = pts.length > 1 ? innerW / (pts.length - 1) : innerW;
-
-    const coords = pts.map((p, i) => ({
-      x: padL + i * stepX,
-      y: padT + innerH - (p.pct / 100) * innerH,
-      ...p
-    }));
+    const coords = pts.map((p, i) => ({ x: padL + i * stepX, y: padT + innerH - (p.pct / 100) * innerH, ...p }));
 
     if (style === 'bar') {
       const barW = Math.max(6, Math.min(22, innerW / pts.length - 4));
@@ -594,18 +574,16 @@
           const yy = padT + innerH - (v / 100) * innerH;
           return `<line class="chart-grid-line" x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}"/><text class="chart-axis-txt" x="2" y="${yy + 3}">${v}%</text>`;
         }).join('')}
-        ${coords.map((c, idx) => {
-          const bh = Math.max(3, (c.pct / 100) * innerH);
-          return `<rect x="${c.x - barW / 2}" y="${padT + innerH - bh}" width="${barW}" height="${bh}" rx="4" fill="var(--accent)" opacity="0.9"><title>${c.dk}: ${c.pct}%</title></rect>`;
+        ${coords.map((c) => {
+          const bh = Math.max(4, (c.pct / 100) * innerH);
+          return `<rect x="${c.x - barW / 2}" y="${padT + innerH - bh}" width="${barW}" height="${bh}" rx="6" fill="var(--accent)" opacity="0.92"><title>${c.dk}: ${c.pct}%</title></rect>`;
         }).join('')}
       </svg></div>`;
     }
 
-    // Smooth cubic path
     let d = `M ${coords[0].x} ${coords[0].y}`;
     for (let i = 0; i < coords.length - 1; i++) {
-      const p0 = coords[i], p1 = coords[i + 1];
-      const cx = (p0.x + p1.x) / 2;
+      const p0 = coords[i], p1 = coords[i + 1], cx = (p0.x + p1.x) / 2;
       d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
     }
     const areaD = `${d} L ${coords[coords.length - 1].x} ${padT + innerH} L ${coords[0].x} ${padT + innerH} Z`;
@@ -639,9 +617,7 @@
       let sum = 0, cnt = 0;
       for (let i = 0; i < days; i++) {
         const dk = shiftDateKey(today, -i);
-        catGoals.forEach((g) => {
-          if (isScheduledOn(g, dk)) { sum += getGoalProgress(g, dk).ratio; cnt++; }
-        });
+        catGoals.forEach((g) => { if (isScheduledOn(g, dk)) { sum += getGoalProgress(g, dk).ratio; cnt++; } });
       }
       const pct = cnt ? Math.round((sum / cnt) * 100) : 0;
       return `<div class="cat-bar-item">
@@ -651,37 +627,29 @@
     }).join('')}</div>`;
   }
 
-  // Dots View
   function renderDotsView() {
     document.getElementById('general-dot-card').innerHTML = renderGeneralGoalInner(null);
-
     const select = document.getElementById('yearly-goal-select');
     const prevVal = select.value || 'all';
     select.innerHTML = `<option value="all">All Scheduled Goals</option>` +
       state.goals.map((g) => `<option value="${g.id}">${escapeHtml(g.title)}</option>`).join('');
     select.value = [...select.options].some((o) => o.value === prevVal) ? prevVal : 'all';
-
     renderYearlyMatrix(select.value);
     renderMonthlyMatrix();
   }
 
   function renderYearlyMatrix(filterGoalId) {
     document.getElementById('yearly-year-label').textContent = yearlyYear;
-    const start = new Date(yearlyYear, 0, 1);
-    const end = new Date(yearlyYear, 11, 31);
-    const padStart = start.getDay();
-    const today = toDateKey();
+    const start = new Date(yearlyYear, 0, 1), end = new Date(yearlyYear, 11, 31);
+    const padStart = start.getDay(), today = toDateKey();
     const grid = document.getElementById('yearly-grid');
 
     let html = '';
     for (let i = 0; i < padStart; i++) html += `<span class="y-dot empty-pad"></span>`;
-
-    let activeDays = 0;
-    let colIdx = 0;
+    let activeDays = 0, colIdx = 0;
     const cur = new Date(start);
     while (cur <= end) {
-      const dk = toDateKey(cur);
-      const s = getDaySummary(dk, filterGoalId);
+      const dk = toDateKey(cur), s = getDaySummary(dk, filterGoalId);
       let lvl = 'lvl-0';
       if (s.ratio > 0 && s.ratio < 0.45) lvl = 'lvl-1';
       else if (s.ratio >= 0.45 && s.ratio < 0.99) lvl = 'lvl-2';
@@ -698,8 +666,7 @@
 
   function renderMonthlyMatrix() {
     const y = monthlyDate.getFullYear(), m = monthlyDate.getMonth();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const today = toDateKey();
+    const daysInMonth = new Date(y, m + 1, 0).getDate(), today = toDateKey();
     document.getElementById('monthly-label').textContent = `${MONTHS_FULL[m]} ${y}`;
 
     const container = document.getElementById('monthly-matrix');
@@ -713,9 +680,7 @@
     for (const g of state.goals) {
       tbody += `<tr><td class="sticky-col">${escapeHtml(g.title)}</td>`;
       for (let d = 1; d <= daysInMonth; d++) {
-        const dk = toDateKey(new Date(y, m, d));
-        const sched = isScheduledOn(g, dk);
-        const p = getGoalProgress(g, dk);
+        const dk = toDateKey(new Date(y, m, d)), sched = isScheduledOn(g, dk), p = getGoalProgress(g, dk);
         const cls = ['m-dot', p.done ? 'done' : p.ratio > 0 ? 'partial' : '', sched ? '' : 'unscheduled', dk === today ? 'today-col' : ''].filter(Boolean).join(' ');
         tbody += `<td><button class="${cls}" style="--dot-color:${g.color}" data-dot-goal="${g.id}" data-dot-day="${dk}" title="${g.title} (${dk})"></button></td>`;
       }
@@ -724,7 +689,6 @@
     container.innerHTML = `<table class="matrix-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
   }
 
-  // Analytics View
   function renderReviewView() {
     const days = Number(document.getElementById('analytics-range-select').value || 14);
     document.getElementById('analytics-area-chart').innerHTML = renderSvgMomentumChart(days, 'area');
@@ -733,15 +697,9 @@
     const today = toDateKey();
     let bars = '';
     for (let i = 6; i >= 0; i--) {
-      const dk = shiftDateKey(today, -i);
-      const s = getDaySummary(dk);
-      const pct = s.total ? Math.round(s.ratio * 100) : 0;
+      const dk = shiftDateKey(today, -i), s = getDaySummary(dk), pct = s.total ? Math.round(s.ratio * 100) : 0;
       const dayLbl = parseDateKey(dk).toLocaleDateString(undefined, { weekday: 'short' });
-      bars += `<div class="bar-col">
-        <span class="bar-pct">${pct}%</span>
-        <div class="bar-track"><div class="bar-fill" style="height:${pct}%;--bar-i:${6 - i}"></div></div>
-        <span class="bar-lbl">${dayLbl}</span>
-      </div>`;
+      bars += `<div class="bar-col"><span class="bar-pct">${pct}%</span><div class="bar-track"><div class="bar-fill" style="height:${pct}%;--bar-i:${6 - i}"></div></div><span class="bar-lbl">${dayLbl}</span></div>`;
     }
     document.getElementById('weekly-chart').innerHTML = bars;
 
@@ -763,7 +721,6 @@
       : '<p class="muted-sm">Your daily reflection notes will appear here.</p>';
   }
 
-  // Settings View
   function renderSettingsView() {
     document.getElementById('theme-grid').innerHTML = THEMES.map((t) => `
       <button class="theme-card ${state.theme === t.id ? 'active' : ''}" data-theme-pick="${t.id}">
@@ -802,7 +759,6 @@
     document.getElementById('btn-add-slot').classList.toggle('hidden', state.reminders.times.length >= 3);
   }
 
-  // Modals: Goal, Add Widget, Edit Widget, General Goal Settings, EOD, Day Inspector
   let modalColor = COLORS[0], modalIcon = 'target', modalDays = [0, 1, 2, 3, 4, 5, 6];
   let ggModalColor = COLORS[0];
 
@@ -845,10 +801,7 @@
   function openAddWidgetModal() {
     document.getElementById('widget-library-list').innerHTML = WIDGET_LIBRARY.map((item) => `
       <div class="widget-lib-item">
-        <div>
-          <strong>${item.name}</strong>
-          <div class="muted-xs">${item.desc}</div>
-        </div>
+        <div><strong>${item.name}</strong><div class="muted-xs">${item.desc}</div></div>
         <button class="btn btn-primary btn-sm" data-add-widget-type="${item.type}">+ Add</button>
       </div>
     `).join('');
@@ -863,39 +816,26 @@
     document.getElementById('edit-widget-span').value = String(w.span || 12);
 
     const extra = document.getElementById('edit-widget-extra');
-    let html = '';
     if (w.type === 'momentum_graph') {
-      html = `
-        <div class="field-row">
-          <label class="field"><span>Timeframe</span>
-            <select id="ew-days"><option value="7">7 Days</option><option value="14">14 Days</option><option value="30">30 Days</option></select>
-          </label>
-          <label class="field"><span>Graph Style</span>
-            <select id="ew-style"><option value="area">Smooth Area Curve</option><option value="bar">Capsule Bars</option></select>
-          </label>
-        </div>`;
-      extra.innerHTML = html;
+      extra.innerHTML = `<div class="field-row">
+        <label class="field"><span>Timeframe</span><select id="ew-days"><option value="7">7 Days</option><option value="14">14 Days</option><option value="30">30 Days</option></select></label>
+        <label class="field"><span>Graph Style</span><select id="ew-style"><option value="area">Smooth Area Curve</option><option value="bar">Capsule Bars</option></select></label>
+      </div>`;
       document.getElementById('ew-days').value = String((w.config && w.config.days) || 14);
       document.getElementById('ew-style').value = (w.config && w.config.style) || 'area';
     } else if (w.type === 'daily_log') {
       const cats = ['All', ...new Set(state.goals.map((g) => g.category))];
-      extra.innerHTML = `
-        <label class="field"><span>Default Category</span>
-          <select id="ew-cat">${cats.map((c) => `<option value="${c}">${c}</option>`).join('')}</select>
-        </label>
+      extra.innerHTML = `<label class="field"><span>Default Category</span><select id="ew-cat">${cats.map((c) => `<option value="${c}">${c}</option>`).join('')}</select></label>
         <label class="toggle-row"><span>Hide completed goals</span><input type="checkbox" id="ew-hide-done" ${w.config && w.config.hideCompleted ? 'checked' : ''} /></label>`;
       document.getElementById('ew-cat').value = (w.config && w.config.category) || 'All';
     } else if (w.type === 'general_dot_goal') {
       extra.innerHTML = `<button type="button" class="btn btn-secondary" data-open-gg-from-widget="${w.id}">Configure General Goal &amp; Dot Settings</button>`;
     } else if (w.type === 'monthly_rhythm' || w.type === 'category_bars') {
-      extra.innerHTML = `<label class="field"><span>Lookback Days</span>
-        <select id="ew-days"><option value="7">7 Days</option><option value="14">14 Days</option><option value="30">30 Days</option></select>
-      </label>`;
+      extra.innerHTML = `<label class="field"><span>Lookback Days</span><select id="ew-days"><option value="7">7 Days</option><option value="14">14 Days</option><option value="30">30 Days</option></select></label>`;
       document.getElementById('ew-days').value = String((w.config && w.config.days) || 14);
     } else {
       extra.innerHTML = '';
     }
-
     document.getElementById('modal-widget-edit').classList.remove('hidden');
   }
 
@@ -961,7 +901,6 @@
     return `<div class="eod-item"><div><strong>${escapeHtml(g.title)}</strong><div class="muted-xs">${g.category}</div></div>${ctrl}</div>`;
   }
 
-  // Notifications & Calendar Fallback
   async function requestNotificationPermission() {
     if (!('Notification' in window)) { showToast('Browser alerts unsupported here.'); return; }
     const res = await Notification.requestPermission();
@@ -974,26 +913,20 @@
     try {
       if (swRegistration && swRegistration.showNotification) {
         await swRegistration.showNotification(title, { body, icon: './icons/icon-192.png', tag: 'aetherea-eod', renotify: true });
-      } else {
-        new Notification(title, { body, icon: './icons/icon-192.png' });
-      }
+      } else new Notification(title, { body, icon: './icons/icon-192.png' });
     } catch {}
   }
 
   function checkScheduledReminders() {
     if (!state.reminders.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
-    const today = toDateKey();
-    const s = getDaySummary(today);
-    const rem = s.total - s.done;
+    const today = toDateKey(), s = getDaySummary(today), rem = s.total - s.done;
     if (rem <= 0) return;
-    const now = new Date();
-    const curMins = now.getHours() * 60 + now.getMinutes();
+    const now = new Date(), curMins = now.getHours() * 60 + now.getMinutes();
     let fired = {};
     try { fired = JSON.parse(localStorage.getItem(FIRED_REMINDERS_KEY) || '{}'); } catch {}
     for (const slot of state.reminders.times || []) {
       const [h, m] = slot.split(':').map(Number);
-      const slotMins = h * 60 + m;
-      const key = `${today}_${slot}`;
+      const slotMins = h * 60 + m, key = `${today}_${slot}`;
       if (!fired[key] && curMins >= slotMins && curMins <= slotMins + 120) {
         fired[key] = true;
         localStorage.setItem(FIRED_REMINDERS_KEY, JSON.stringify(fired));
@@ -1026,7 +959,6 @@
     return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  // Event Wiring
   function bindEvents() {
     document.querySelectorAll('.nav-btn[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
 
@@ -1038,14 +970,12 @@
     ['btn-add-widget-top', 'btn-add-widget-side', 'btn-empty-add-widget'].forEach((id) => document.getElementById(id).addEventListener('click', openAddWidgetModal));
     ['btn-eod-open', 'btn-eod-side', 'btn-banner-eod', 'btn-review-eod'].forEach((id) => document.getElementById(id).addEventListener('click', openEodModal));
 
-    // Mobile "+" Menu
     document.getElementById('mobile-add-btn').addEventListener('click', () => document.getElementById('modal-mobile-menu').classList.remove('hidden'));
     document.getElementById('btn-close-mobile-menu').addEventListener('click', () => document.getElementById('modal-mobile-menu').classList.add('hidden'));
     document.getElementById('btn-mm-goal').addEventListener('click', () => { document.getElementById('modal-mobile-menu').classList.add('hidden'); openGoalModal(); });
     document.getElementById('btn-mm-widget').addEventListener('click', () => { document.getElementById('modal-mobile-menu').classList.add('hidden'); openAddWidgetModal(); });
     document.getElementById('btn-mm-eod').addEventListener('click', () => { document.getElementById('modal-mobile-menu').classList.add('hidden'); openEodModal(); });
 
-    // Dashboard Delegated Actions
     const widgetsGrid = document.getElementById('widgets-grid');
     widgetsGrid.addEventListener('click', (e) => {
       const gearBtn = e.target.closest('[data-gear-widget]');
@@ -1065,8 +995,7 @@
 
       const ggDot = e.target.closest('[data-gg-dot]');
       if (ggDot) {
-        const wid = ggDot.dataset.ggWid;
-        const dk = ggDot.dataset.ggDot;
+        const wid = ggDot.dataset.ggWid, dk = ggDot.dataset.ggDot;
         const w = wid === 'main' ? null : state.widgets.find((x) => x.id === wid);
         const gg = getGeneralGoalObj(w);
         if (gg.mode === 'manual') {
@@ -1075,37 +1004,26 @@
           else { gg.manualLogs[dk] = true; triggerBurst(ggDot, gg.color); }
           saveState();
           renderAll(true);
-        } else {
-          openDayInspector(dk);
-        }
+        } else openDayInspector(dk);
         return;
       }
 
       const actBtn = e.target.closest('[data-act]');
       if (!actBtn) return;
-      const act = actBtn.dataset.act;
-      const id = actBtn.dataset.id;
-      const g = state.goals.find((x) => x.id === id);
+      const act = actBtn.dataset.act, id = actBtn.dataset.id, g = state.goals.find((x) => x.id === id);
       if (!g) return;
 
       if (act === 'edit') { openGoalModal(id); return; }
       if (act === 'toggle') {
-        const cur = getLogValue(selectedDate, id);
-        const next = cur >= 1 ? 0 : 1;
+        const next = getLogValue(selectedDate, id) >= 1 ? 0 : 1;
         setLogValue(selectedDate, id, next);
         renderAll(true);
-        if (next === 1) {
-          const freshBtn = widgetsGrid.querySelector(`[data-act="toggle"][data-id="${id}"]`);
-          triggerBurst(freshBtn, g.color);
-        }
+        if (next === 1) triggerBurst(widgetsGrid.querySelector(`[data-act="toggle"][data-id="${id}"]`), g.color);
         return;
       }
       if (act === 'inc') setLogValue(selectedDate, id, getLogValue(selectedDate, id) + (Number(g.step) || 1));
       if (act === 'dec') setLogValue(selectedDate, id, Math.max(0, getLogValue(selectedDate, id) - (Number(g.step) || 1)));
-      if (act === 'rate') {
-        const v = Number(actBtn.dataset.val);
-        setLogValue(selectedDate, id, getLogValue(selectedDate, id) === v ? 0 : v);
-      }
+      if (act === 'rate') { const v = Number(actBtn.dataset.val); setLogValue(selectedDate, id, getLogValue(selectedDate, id) === v ? 0 : v); }
       if (act === 'prompt-val') {
         const inp = prompt(`Enter ${g.unit} for ${g.title}:`, getLogValue(selectedDate, id));
         if (inp !== null && !Number.isNaN(Number(inp))) setLogValue(selectedDate, id, Math.max(0, Number(inp)));
@@ -1123,26 +1041,19 @@
       renderAll(true);
     });
 
-    // Inline Notes & General Goal Inline Title Edit
     widgetsGrid.addEventListener('input', (e) => {
-      if (e.target.classList.contains('widget-note-input')) {
-        state.notes[selectedDate] = e.target.value;
-        saveState();
-      }
+      if (e.target.classList.contains('widget-note-input')) { state.notes[selectedDate] = e.target.value; saveState(); }
       if (e.target.dataset.ggTitle !== undefined) {
         const wid = e.target.dataset.ggTitle;
         const w = wid === 'main' ? null : state.widgets.find((x) => x.id === wid);
-        const gg = getGeneralGoalObj(w);
-        gg.title = e.target.value;
+        getGeneralGoalObj(w).title = e.target.value;
         saveState();
       }
     });
 
-    // Dots View Events
     const dotsView = document.getElementById('view-dots');
     dotsView.addEventListener('click', (e) => {
-      const ggBtn = e.target.closest('[data-open-gg-settings]');
-      if (ggBtn) { openGeneralGoalModal('main'); return; }
+      if (e.target.closest('[data-open-gg-settings]')) { openGeneralGoalModal('main'); return; }
       const ggDot = e.target.closest('[data-gg-dot]');
       if (ggDot) {
         const dk = ggDot.dataset.ggDot;
@@ -1156,10 +1067,7 @@
       }
     });
     dotsView.addEventListener('input', (e) => {
-      if (e.target.dataset.ggTitle !== undefined) {
-        state.generalGoal.title = e.target.value;
-        saveState();
-      }
+      if (e.target.dataset.ggTitle !== undefined) { state.generalGoal.title = e.target.value; saveState(); }
     });
 
     document.getElementById('yearly-goal-select').addEventListener('change', (e) => renderYearlyMatrix(e.target.value));
@@ -1181,23 +1089,14 @@
       } else openDayInspector(b.dataset.dotDay);
     });
 
-    // Analytics Range
     document.getElementById('analytics-range-select').addEventListener('change', renderReviewView);
 
-    // Add Widget Library
     document.getElementById('widget-library-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-add-widget-type]');
       if (!btn) return;
       const tmpl = WIDGET_LIBRARY.find((x) => x.type === btn.dataset.addWidgetType);
       if (!tmpl) return;
-      const cfg = JSON.parse(JSON.stringify(tmpl.defaultConfig || {}));
-      state.widgets.push({
-        id: `w_${Date.now()}`,
-        type: tmpl.type,
-        title: tmpl.name,
-        span: tmpl.defaultSpan,
-        config: cfg
-      });
+      state.widgets.push({ id: `w_${Date.now()}`, type: tmpl.type, title: tmpl.name, span: tmpl.defaultSpan, config: JSON.parse(JSON.stringify(tmpl.defaultConfig || {})) });
       saveState();
       document.getElementById('modal-widget-add').classList.add('hidden');
       switchView('today');
@@ -1205,7 +1104,6 @@
     });
     document.getElementById('btn-close-widget-add').addEventListener('click', () => document.getElementById('modal-widget-add').classList.add('hidden'));
 
-    // Edit Widget Modal
     document.getElementById('btn-close-widget-edit').addEventListener('click', () => document.getElementById('modal-widget-edit').classList.add('hidden'));
     document.getElementById('btn-widget-up').addEventListener('click', () => {
       const id = document.getElementById('edit-widget-id').value;
@@ -1227,10 +1125,7 @@
     });
     document.getElementById('edit-widget-extra').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-open-gg-from-widget]');
-      if (btn) {
-        document.getElementById('modal-widget-edit').classList.add('hidden');
-        openGeneralGoalModal(btn.dataset.openGgFromWidget);
-      }
+      if (btn) { document.getElementById('modal-widget-edit').classList.add('hidden'); openGeneralGoalModal(btn.dataset.openGgFromWidget); }
     });
     document.getElementById('widget-edit-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1248,14 +1143,12 @@
       if (ewCat) w.config.category = ewCat.value;
       const ewHide = document.getElementById('ew-hide-done');
       if (ewHide) w.config.hideCompleted = ewHide.checked;
-
       saveState();
       document.getElementById('modal-widget-edit').classList.add('hidden');
       renderAll();
       showToast('Widget updated');
     });
 
-    // General Goal Settings Modal
     document.getElementById('btn-close-general-modal').addEventListener('click', () => document.getElementById('modal-general-goal').classList.add('hidden'));
     document.getElementById('gg-mode').addEventListener('change', (e) => {
       document.getElementById('gg-threshold-wrap').classList.toggle('hidden', e.target.value === 'manual');
@@ -1281,7 +1174,6 @@
       showToast('General goal updated');
     });
 
-    // Goal Modal Form
     document.getElementById('goal-type').addEventListener('change', toggleCounterFields);
     document.getElementById('goal-days-picker').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-day-idx]');
@@ -1333,7 +1225,6 @@
       showToast('Goal deleted');
     });
 
-    // EOD & Day Modals
     function handleCompactClick(e, refreshFn) {
       const btn = e.target.closest('[data-compact-act]');
       if (!btn) return;
@@ -1373,7 +1264,6 @@
     document.getElementById('btn-close-day-modal').addEventListener('click', () => document.getElementById('modal-day').classList.add('hidden'));
     document.querySelectorAll('.modal-backdrop').forEach((bd) => bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.add('hidden'); }));
 
-    // Settings
     document.getElementById('theme-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-theme-pick]');
       if (btn) { applyTheme(btn.dataset.themePick); renderSettingsView(); }
